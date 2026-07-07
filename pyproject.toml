@@ -31,6 +31,7 @@ authors = [
 ]
 requires-python = ">=3.11, <4"
 dependencies = [
+    "ast-grep-py>=0.44.0",
     "click",
     "filetype",
     "GitPython",
@@ -82,6 +83,7 @@ dev = [
     "pytest-textual-snapshot==1.1.0",
     "pytest-xdist>=3.7.0",
     "pytest>=8.0.0",
+    "tree-sitter-nextflow @ git+https://github.com/nextflow-io/tree-sitter-nextflow.git@172d3fef409aa1220fa9c10bc674e7dc675710e3",
 ]
 
 [project.urls]
