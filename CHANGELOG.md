@@ -18,6 +18,7 @@
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
+- add `nf_core.nextflow` for structural Nextflow parsing with tree-sitter-nextflow: `NextflowSource` for ast-grep lint rules and extractors for processes, workflows, includes and params, with regex fallback ([#4377](https://github.com/nf-core/tools/pull/4377))
 
 ### Modules
 
