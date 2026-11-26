@@ -308,16 +308,10 @@ class ModuleLint(ComponentLint):
 
         Returns:
             dict: The meta.yml JSON schema
-
-        Raises:
-            LookupError: If the local module cache is not found
         """
         # Return cached schema if already loaded
         if self.meta_schema is not None:
             return self.meta_schema
-
-        if self.modules_repo.local_repo_dir is None:
-            raise LookupError("Local module cache not found")
 
         with open(Path(self.modules_repo.local_repo_dir, "modules/meta-schema.json")) as fh:
             self.meta_schema = json.load(fh)
@@ -719,4 +713,5 @@ class ModuleLint(ComponentLint):
         with open(mod.meta_yml, "w") as fh:
             log.info(f"Updating {mod.meta_yml}")
             yaml.dump(corrected_meta_yml, fh)
-            run_prettier_on_file(fh.name)
+        # After the with-block, so prettier sees the flushed file
+        run_prettier_on_file(mod.meta_yml)

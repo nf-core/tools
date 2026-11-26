@@ -8,7 +8,13 @@ import re
 from pathlib import Path
 from typing import Any
 
-from nf_core.utils import NF_INSPECT_MIN_NF_VERSION, check_nextflow_version, run_cmd, set_wd_tempdir
+from nf_core.utils import (
+    NF_INSPECT_MIN_NF_VERSION,
+    check_nextflow_version,
+    parse_nextflow_json,
+    run_cmd,
+    set_wd_tempdir,
+)
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +70,7 @@ class NFCoreComponent:
         self.container: dict = {}
         self.container_from_main_nf: str | None = None
         self._meta_yml_content: dict | None = None
+        self.main_nf_test_snap: Path | None = None
 
         if remote_component:
             # Initialize the important files
@@ -82,7 +89,8 @@ class NFCoreComponent:
 
             self.org = repo_dir
             self.nftest_testdir: Path | None = Path(self.component_dir, "tests")
-            self.nftest_main_nf: Path | None = Path(self.nftest_testdir, "main.nf.test")
+            self.main_nf_test: Path | None = Path(self.nftest_testdir, "main.nf.test")
+            self.main_nf_test_snap = Path(self.nftest_testdir, "main.nf.test.snap")
 
             if self.repo_type == "pipeline":
                 patch_fn = f"{self.component_name.replace('/', '-')}.diff"
@@ -94,21 +102,21 @@ class NFCoreComponent:
             # The main file is just the local module
             if self.component_dir.is_dir():
                 self.main_nf = Path(self.component_dir, "main.nf")
-                self.component_name = self.component_dir.stem
                 # These attributes are only required by nf-core modules
                 # so just set them to None if they don't exist
                 self.meta_yml = p if (p := Path(self.component_dir, "meta.yml")).exists() else None
                 self.environment_yml = p if (p := Path(self.component_dir, "environment.yml")).exists() else None
                 self.nftest_testdir = p if (p := Path(self.component_dir, "tests")).exists() else None
                 if self.nftest_testdir is not None:
-                    self.nftest_main_nf = p if (p := Path(self.nftest_testdir, "main.nf.test")).exists() else None
+                    self.main_nf_test = p if (p := Path(self.nftest_testdir, "main.nf.test")).exists() else None
+                    self.main_nf_test_snap = Path(self.nftest_testdir, "main.nf.test.snap")
             else:
                 self.main_nf = self.component_dir
                 self.component_dir = self.component_dir.parent
                 self.meta_yml = None
                 self.environment_yml = None
                 self.nftest_testdir = None
-                self.nftest_main_nf = None
+                self.main_nf_test = None
 
         self.process_name: str = self._get_process_name()
 
@@ -156,17 +164,16 @@ class NFCoreComponent:
         Returns ``None`` if the component has no ``meta.yml``.
         """
         if reload or self._meta_yml_content is None:
-            if self.meta_yml is None or not Path(self.meta_yml).exists():
+            if self.meta_yml is None or not self.meta_yml.exists():
                 return None
             from nf_core.components.components_utils import read_meta_yml
 
-            self._meta_yml_content = read_meta_yml(Path(self.meta_yml))
+            self._meta_yml_content = read_meta_yml(self.meta_yml)
         return self._meta_yml_content
 
-    def _get_main_nf_tags(self, test_main_nf: Path | str) -> list[str]:
+    def _get_main_nf_tags(self, test_main_nf: Path) -> list[str]:
         """Collect all tags from the main.nf.test file."""
         tags: list[str] = []
-        test_main_nf = Path(test_main_nf)
         if not test_main_nf.is_file():
             return tags
         for line in test_main_nf.read_text().splitlines():
@@ -174,10 +181,9 @@ class NFCoreComponent:
                 tags.append(line.strip().split()[1].strip('"'))
         return tags
 
-    def _get_included_components(self, main_nf: Path | str) -> list[str]:
+    def _get_included_components(self, main_nf: Path) -> list[str]:
         """Collect all included components from the main.nf file."""
         included_components = []
-        main_nf = Path(main_nf)
         data = main_nf.read_text() if main_nf.is_file() else ""
         for line in data.splitlines():
             if line.strip().startswith("include"):
@@ -189,12 +195,13 @@ class NFCoreComponent:
                     #'plugin/nf-validation'
                     component = link.split(self.org)[-1].split("main")[0].strip("/")
                     if link.startswith("../") and self.org not in link:
+                        component = component.removeprefix("../")
                         component = f"subworkflows/{component}"
                     included_components.append(component)
         return included_components
 
-    def _get_included_components_in_chained_tests(self, main_nf_test: Path | str) -> list[str]:
-        """Collect all included components from the main.nf file."""
+    def _get_included_components_in_chained_tests(self, main_nf_test: Path) -> list[str]:
+        """Collect all included components from the script statements in the main.nf.test file."""
         included_components = []
         with open(main_nf_test) as fh:
             for line in fh:
@@ -484,15 +491,8 @@ class NFCoreComponent:
                 return None
             out, _ = cmd_out
             out_str = out.decode()
-            # nextflow inspect mixes status lines ([PIPELINE], [SUCCESS], etc.) with JSON on stdout
-            json_start = out_str.find("{")
-            json_end = out_str.rfind("}") + 1
-            if json_start == -1 or json_end == 0:
-                log.debug("Could not find JSON in nextflow inspect output")
-                log.debug(f"Output of nextflow inspect: {out_str}")
-                return None
             try:
-                out_json = json.loads(out_str[json_start:json_end])
+                out_json = parse_nextflow_json(out_str)
             except json.JSONDecodeError:
                 log.debug("Failed to parse JSON from nextflow inspect output")
                 log.debug(f"Output of nextflow inspect: {out_str}")

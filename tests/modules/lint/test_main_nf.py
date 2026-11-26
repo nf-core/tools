@@ -186,6 +186,7 @@ def test_check_process_section_additional_registries(container_line, additional_
     mock_lint.component_name = "tool/subtool"
     mock_lint.process_name = "TOOL_SUBTOOL"
     mock_lint.component_dir = tmp_path
+    mock_lint.base_dir = tmp_path
 
     with patch("requests.head") as mock_head:
         mock_head.return_value = MagicMock(status_code=200)
@@ -289,7 +290,7 @@ class TestMainNfLinting(TestModules):
     def test_main_nf_lint_with_alternative_registry(self):
         """Test main.nf linting with alternative container registry"""
         # Test with alternative registry - should warn/fail when containers don't match the registry
-        module_lint = nf_core.modules.lint.ModuleLint(directory=self.pipeline_dir, registry="public.ecr.aws")
+        module_lint = nf_core.modules.lint.ModuleLint(directory=self.pipeline_dir, registry=("public.ecr.aws",))
         module_lint.lint(print_results=True, module="samtools/sort")
 
         # Alternative registry should produce warnings or failures for container mismatches
