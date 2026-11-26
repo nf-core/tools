@@ -165,8 +165,10 @@ class TestModuleContainersInstalled:
         meta = yaml.safe_load((installed / "meta.yml").read_text())
         for platform in CONTAINER_PLATFORMS:
             assert meta["containers"]["docker"][platform]["name"] == "new-docker:1"
-            lock = Path(meta["containers"]["conda"][platform]["lock_file"])
+            lock_file = meta["containers"]["conda"][platform]["lock_file"]
+            lock = pipeline / lock_file
             assert lock.parent == installed / ".conda-lock"
+            assert lock_file == lock.relative_to(pipeline).as_posix()
             assert lock.read_text() == "# mock lock\n"
         after = {p: p.read_bytes() for p in pipeline.rglob("*") if p.is_file()}
         changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
