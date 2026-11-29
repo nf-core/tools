@@ -89,8 +89,13 @@ class GitHubAPISession(requests_cache.CachedSession):
         if os.environ.get("GITHUB_TOKEN") is not None and self.auth is None:
             self.auth_mode = "Bearer token with GITHUB_TOKEN"
             self.auth = BearerAuth(os.environ["GITHUB_TOKEN"])
-        else:
-            log.warning("Could not find GitHub authentication token. Some API requests may fail.")
+
+        if self.auth is None:
+            log.warning(
+                "Could not find GitHub authentication token. Some API requests may fail. "
+                "To fix this, log in with the GitHub CLI and export the token: "
+                "`gh auth login && export GITHUB_TOKEN=$(gh auth token)`"
+            )
 
         log.debug(f"Using GitHub auth: {self.auth_mode}")
 
