@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from ast_grep_py import SgNode
     from tree_sitter import Parser
 
+    from nf_core.nextflow import nf_structure
+
 log = logging.getLogger(__name__)
 
 #: File extensions handed to the Nextflow grammar. Groovy files with class
@@ -268,6 +270,28 @@ class NextflowSource:
     def matches(self, rule_config: dict) -> bool:
         """True if the rule matches anywhere in the source."""
         return next(self.find(rule_config), None) is not None
+
+    # Structure extraction, see nf_core.nextflow.nf_structure. Each returns None if not structural.
+
+    def processes(self) -> "list[nf_structure.Process] | None":
+        from nf_core.nextflow import nf_structure
+
+        return nf_structure.processes(self)
+
+    def workflows(self) -> "list[nf_structure.Workflow] | None":
+        from nf_core.nextflow import nf_structure
+
+        return nf_structure.workflows(self)
+
+    def includes(self) -> "list[nf_structure.Include] | None":
+        from nf_core.nextflow import nf_structure
+
+        return nf_structure.includes(self)
+
+    def params(self) -> "list[nf_structure.Param] | None":
+        from nf_core.nextflow import nf_structure
+
+        return nf_structure.params(self)
 
 
 @lru_cache(maxsize=256)
