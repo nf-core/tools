@@ -10,13 +10,21 @@ registered as an ast-grep custom language. The compiled parser library is taken 
 
 If neither is available, :func:`parser_available` returns ``False`` and callers
 should fall back to text-based matching.
+
+Usage::
+
+    src = NextflowSource.from_file(path)  # or NextflowSource(text); parsed at most once
+    for rule in rules:
+        for match in src.find(rule):  # structural, or the rule's regex if the tree is unusable
+            print(match.line, match.text, match.captures)
 """
 
 import logging
 import os
 import re
-from collections.abc import Iterable
-from functools import cache
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from functools import cache, cached_property, lru_cache
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -147,58 +155,147 @@ def scan(source: str, rule_config: dict):
 #: Rule ids that failed to compile against the installed grammar (warned once, then regex only)
 _INVALID_RULES: set[str] = set()
 
+#: ``$NAME`` (single node) and ``$$$NAME`` (list of nodes) metavariables in ast-grep patterns
+_METAVARIABLE_RE = re.compile(r"\$(\$\$)?([A-Z_][A-Z0-9_]*)")
+
+
+@dataclass(frozen=True)
+class Match:
+    """A rule match: 1-based start line, matched text and metavariable captures (structural matches only)."""
+
+    line: int
+    text: str
+    captures: dict[str, str | list[str]] = field(default_factory=dict)
+
+
+def _metavariables(rule_config: object) -> set[tuple[str, bool]]:
+    """``(name, is_multi)`` for every metavariable in the patterns of a rule config."""
+    found: set[tuple[str, bool]] = set()
+    if isinstance(rule_config, dict):
+        for key, value in rule_config.items():
+            if key == "pattern" and isinstance(value, str):
+                found.update((name, bool(multi)) for multi, name in _METAVARIABLE_RE.findall(value))
+            else:
+                found |= _metavariables(value)
+    elif isinstance(rule_config, list):
+        for item in rule_config:
+            found |= _metavariables(item)
+    return found
+
+
+def _regex_matches(rule_config: dict, text: str) -> Iterator[Match]:
+    """Line-by-line matches of the rule's optional ``metadata.fallback-regex``."""
+    fallback = (rule_config.get("metadata") or {}).get("fallback-regex")
+    if not fallback:
+        return
+    pattern = re.compile(fallback)
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        if pattern.search(line):
+            yield Match(line_number, line.strip())
+
+
+class NextflowSource:
+    """Nextflow code held in memory, parsed lazily and at most once.
+
+    Use :meth:`find` / :meth:`matches` to run any number of rules against it. Matching is
+    structural when the parser is available and the source parses cleanly (no ERROR or
+    MISSING nodes), otherwise each rule's optional ``metadata.fallback-regex`` is used.
+    """
+
+    def __init__(self, text: str, path: Path | None = None, *, parse: bool = True):
+        """``parse=False`` never builds a tree (for non-Nextflow files): rules use their regex."""
+        self.text = text
+        self.path = path
+        self.parse = parse
+
+    @classmethod
+    def from_file(cls, path: Path) -> "NextflowSource":
+        """Load a file, reusing the same object until the file changes. Raises ``OSError``."""
+        stat = path.stat()
+        return _load_source(path, stat.st_mtime_ns, stat.st_size)
+
+    @property
+    def label(self) -> str:
+        return str(self.path) if self.path is not None else "<string>"
+
+    @cached_property
+    def root(self) -> "SgNode | None":
+        """ast-grep tree, or ``None`` if not parsed (``parse=False`` or parser not installed)."""
+        if not self.parse or not parser_available():
+            return None
+        from ast_grep_py import SgRoot
+
+        return SgRoot(self.text, "nextflow").root()
+
+    @cached_property
+    def has_errors(self) -> bool:
+        """True if the tree contains ERROR or MISSING nodes."""
+        errors = self.root is not None and has_parse_errors(self.text, self.root)
+        if errors:
+            log.debug(f"{self.label} has parse errors, rules fall back to regex matching")
+        return errors
+
+    @property
+    def structural(self) -> bool:
+        """True if structural matching can be trusted for this source."""
+        return self.root is not None and not self.has_errors
+
+    def find(self, rule_config: dict) -> Iterator[Match]:
+        """All matches of a rule: structural if possible, else the rule's fallback regex."""
+        rule_id = str(rule_config.get("id"))
+        if self.structural and rule_id not in _INVALID_RULES:
+            assert self.root is not None
+            try:
+                nodes = self.root.find_all(config=_rule_config(rule_config))
+            except RuntimeError as e:
+                # e.g. the rule uses a node kind the installed grammar does not have
+                _INVALID_RULES.add(rule_id)
+                reason = str(e).splitlines()[0]
+                log.warning(f"ast-grep rule {rule_id!r} is invalid for this grammar ({reason}), using regex")
+            else:
+                metavariables = _metavariables(_rule_config(rule_config))
+                for node in nodes:
+                    captures: dict[str, str | list[str]] = {}
+                    for name, multi in metavariables:
+                        if multi:
+                            captures[name] = [n.text() for n in node.get_multiple_matches(name)]
+                        elif (captured := node.get_match(name)) is not None:
+                            captures[name] = captured.text()
+                    yield Match(node.range().start.line + 1, node.text(), captures)
+                return
+        yield from _regex_matches(rule_config, self.text)
+
+    def matches(self, rule_config: dict) -> bool:
+        """True if the rule matches anywhere in the source."""
+        return next(self.find(rule_config), None) is not None
+
+
+@lru_cache(maxsize=256)
+def _load_source(path: Path, mtime_ns: int, size: int) -> NextflowSource:
+    """Cached by path, mtime and size so a lint run parses each file once."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return NextflowSource(text, path, parse=path.suffix in NEXTFLOW_EXTENSIONS)
+
 
 def find_matches(rule_config: dict, files: Iterable[Path | str], regex_unparseable: bool = False):
     """Yield ``(file, line_number, snippet)`` for every rule match across files.
 
-    A Nextflow/Groovy file is matched structurally only when the parser is
-    available AND the file parses cleanly (no ERROR or MISSING nodes). A broken
-    parse can swallow the rest of a file, so any parse error means that file
-    falls back to line-by-line matching with the rule's optional
-    ``metadata.fallback-regex`` — recall never drops below regex level, and
-    precision upgrades as the grammar matures. A rule that fails to compile
-    against the installed grammar (e.g. an unknown node kind) logs one warning
-    and uses its regex from then on.
+    Prefer :class:`NextflowSource` in new code. Each Nextflow/Groovy file is matched
+    via :meth:`NextflowSource.find` (structural, or the rule's optional
+    ``metadata.fallback-regex`` if the parser is missing, the file has parse errors or the
+    rule is invalid for the installed grammar).
 
     Files with other extensions (e.g. markdown, yaml) are skipped unless
     ``regex_unparseable`` is True (for rules that target all file types, like
     TODOs); this is the same whether or not the parser is installed.
     """
-    structural = parser_available()
-    rule_id = str(rule_config.get("id"))
-    fallback = (rule_config.get("metadata") or {}).get("fallback-regex")
-    pattern = re.compile(fallback) if fallback else None
     for file in map(Path, files):
+        if file.suffix not in NEXTFLOW_EXTENSIONS and not regex_unparseable:
+            continue
         try:
-            text = file.read_text(encoding="utf-8", errors="replace")
+            source = NextflowSource.from_file(file)
         except (FileNotFoundError, IsADirectoryError, PermissionError) as e:
-            log.debug(f"Could not open file {file} while scanning for {rule_id}: {e}")
+            log.debug(f"Could not open file {file} while scanning for {rule_config.get('id')}: {e}")
             continue
-
-        is_nextflow = file.suffix in NEXTFLOW_EXTENSIONS
-        if structural and is_nextflow and rule_id not in _INVALID_RULES:
-            from ast_grep_py import SgRoot
-
-            root = SgRoot(text, "nextflow").root()
-            if not has_parse_errors(text, root):
-                try:
-                    matches = root.find_all(config=_rule_config(rule_config))
-                except RuntimeError as e:
-                    # e.g. the rule uses a node kind the installed grammar does not have
-                    _INVALID_RULES.add(rule_id)
-                    reason = str(e).splitlines()[0]
-                    log.warning(f"ast-grep rule {rule_id!r} is invalid for this grammar ({reason}), using regex")
-                else:
-                    for match in matches:
-                        yield file, match.range().start.line + 1, match.text()
-                    continue
-            else:
-                log.debug(f"{file} has parse errors, falling back to regex for {rule_id}")
-        elif not is_nextflow and not regex_unparseable:
-            continue
-
-        if pattern is None:
-            continue
-        for line_number, line in enumerate(text.splitlines(), start=1):
-            if pattern.search(line):
-                yield file, line_number, line.strip()
+        for match in source.find(rule_config):
+            yield file, match.line, match.text
