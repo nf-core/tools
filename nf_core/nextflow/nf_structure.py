@@ -176,16 +176,38 @@ def _element(node: "SgNode") -> Element:
 def _declarations(section: "SgNode | None") -> tuple[Declaration, ...]:
     declarations = []
     for statement in _named(section) if section is not None else []:
+        if statement.kind() in ("process_input", "process_output") and statement.field("type") is None:
+            # bare `stdin` / `stdout`
+            name = _text(statement.field("name")) or ""
+            declarations.append(Declaration(name, (Element(name, ""),), {}, _line(statement)))
+            continue
         call = next((child for child in _named(statement) if child.kind() in _CALL_KINDS), None)
         if call is None:
             continue
         qualifier, positional, options = _call_parts(call)
         if qualifier == "tuple":
-            elements = tuple(_element(arg) for arg in positional if arg.kind() in _CALL_KINDS)
+            elements = tuple(
+                _element(arg) if arg.kind() in _CALL_KINDS else Element(arg.text(), "")
+                for arg in positional
+                if arg.kind() in _CALL_KINDS or arg.kind() == "identifier"
+            )
         else:
             elements = (Element(qualifier, _value(positional)),)
         declarations.append(Declaration(qualifier, elements, options, _line(call)))
     return tuple(declarations)
+
+
+def _implicit_script(node: "SgNode") -> str | None:
+    """Script string of a process without a ``script:`` label (the process's last statement)."""
+    named = _named(node)
+    last = named[-1] if named else None
+    if last is not None and last.kind().endswith("_section"):
+        statements = _named(last)
+        last = statements[-1] if statements else None
+    if last is None or last.kind() != "expression_statement":
+        return None
+    inner = _named(last)
+    return last.text() if len(inner) == 1 and inner[0].kind() == "string" else None
 
 
 def _process(node: "SgNode") -> Process:
@@ -216,6 +238,8 @@ def _process(node: "SgNode") -> Process:
                 function, positional, _ = _call_parts(call)
                 if function == "template" and positional:
                     template = _string_content(positional[0])
+    elif (implicit := _implicit_script(node)) is not None:
+        body, script = "script", implicit
 
     when_section = sections.get("when_section")
     return Process(
@@ -289,8 +313,12 @@ def params(source: "NextflowSource") -> list[Param] | None:
     found = []
     for node in _named(source.root):
         if node.kind() == "param_assignment":
-            name = next((c for c in _named(node) if c.kind() == "identifier"), None)
-            found.append(Param(_text(name) or "", _text(node.field("value")), None, _line(node)))
+            value = node.field("value")
+            value_start = value.range().start.index if value is not None else node.range().end.index
+            name = ".".join(
+                c.text() for c in _named(node) if c.kind() == "identifier" and c.range().end.index <= value_start
+            )
+            found.append(Param(name, _text(value), None, _line(node)))
         elif node.kind() == "params_definition":
             for declaration in _named(node):
                 if declaration.kind() == "param_declaration":

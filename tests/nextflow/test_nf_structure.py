@@ -87,3 +87,34 @@ def test_extractors_none_without_structural_parse():
     assert _extract_all(NextflowSource("workflow { foo(1 }")) == (None,) * 4  # MISSING ')', or no parser
     with mock.patch("nf_core.nextflow.nf_ast.parser_available", return_value=False):
         assert _extract_all(NextflowSource(SAMPLE)) == (None,) * 4
+
+
+@needs_parser
+def test_bare_stdin_stdout():
+    src = NextflowSource(
+        "process P {\n input:\n stdin\n output:\n stdout\n tuple val(meta), stdout, emit: t\n script:\n 'x'\n}\n"
+    )
+    [process] = src.processes() or []
+    assert process.inputs == (Declaration("stdin", (Element("stdin", ""),), {}, line=3),)
+    bare, tup = process.outputs
+    assert bare == Declaration("stdout", (Element("stdout", ""),), {}, line=5)
+    assert (tup.emit, tup.elements) == ("t", (Element("val", "meta"), Element("stdout", "")))
+
+
+@needs_parser
+def test_nested_param_name():
+    assert NextflowSource("params.foo.bar = 1\nparams.x = y\n").params() == [
+        Param("foo.bar", "1", None, 1),
+        Param("x", "y", None, 2),
+    ]
+
+
+@needs_parser
+def test_implicit_script():
+    src = NextflowSource(
+        'process Q {\n output:\n path("a"), emit: a\n """\n echo hi\n """\n}\nprocess R {\n """\n echo\n """\n}\n'
+    )
+    q, r = src.processes() or []
+    assert (q.body, len(q.outputs), q.outputs[0].emit) == ("script", 1, "a")
+    assert "echo hi" in (q.script or "")
+    assert (r.body, r.script) == ("script", '"""\n echo\n """')
