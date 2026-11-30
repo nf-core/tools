@@ -19,6 +19,7 @@ Usage::
             print(match.line, match.text, match.captures)
 """
 
+import ctypes
 import logging
 import os
 import re
@@ -100,15 +101,35 @@ def parser_available() -> bool:
     return True
 
 
+def _language_from_library(lib: Path) -> object:
+    """PyCapsule for the ``tree_sitter_nextflow`` symbol of a compiled parser library."""
+    symbol = ctypes.cdll.LoadLibrary(str(lib)).tree_sitter_nextflow
+    symbol.restype = ctypes.c_void_p
+    capsule_new = ctypes.pythonapi.PyCapsule_New
+    capsule_new.restype = ctypes.py_object
+    capsule_new.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p)
+    return capsule_new(symbol(), b"tree_sitter.Language", None)
+
+
 @cache
 def _error_checker() -> "Parser | None":
-    """py-tree-sitter parser, used only for ``has_error`` (ast-grep-py cannot see MISSING nodes)."""
+    """py-tree-sitter parser, used only for ``has_error`` (ast-grep-py cannot see MISSING nodes).
+
+    Uses the same parser library as the registered ast-grep language.
+    """
+    lib = _find_library()
+    if lib is None:
+        return None
     try:
         import tree_sitter_nextflow
         from tree_sitter import Language, Parser
-    except ImportError:
+
+        if lib.parent == Path(tree_sitter_nextflow.__file__).parent:
+            return Parser(Language(tree_sitter_nextflow.language()))
+        return Parser(Language(_language_from_library(lib)))
+    except (ImportError, OSError, AttributeError, ValueError) as e:
+        log.debug(f"Could not load {lib} for parse-error checks, checking ERROR nodes only: {e}")
         return None
-    return Parser(Language(tree_sitter_nextflow.language()))
 
 
 def has_parse_errors(source: str, root: "SgNode | None" = None) -> bool:
@@ -177,6 +198,8 @@ def _metavariables(rule_config: object) -> set[tuple[str, bool]]:
         for key, value in rule_config.items():
             if key == "pattern" and isinstance(value, str):
                 found.update((name, bool(multi)) for multi, name in _METAVARIABLE_RE.findall(value))
+            elif key == "pattern" and isinstance(value, dict) and isinstance(value.get("context"), str):
+                found.update((name, bool(multi)) for multi, name in _METAVARIABLE_RE.findall(value["context"]))
             else:
                 found |= _metavariables(value)
     elif isinstance(rule_config, list):
@@ -260,7 +283,7 @@ class NextflowSource:
                     captures: dict[str, str | list[str]] = {}
                     for name, multi in metavariables:
                         if multi:
-                            captures[name] = [n.text() for n in node.get_multiple_matches(name)]
+                            captures[name] = [n.text() for n in node.get_multiple_matches(name) if n.is_named()]
                         elif (captured := node.get_match(name)) is not None:
                             captures[name] = captured.text()
                     yield Match(node.range().start.line + 1, node.text(), captures)

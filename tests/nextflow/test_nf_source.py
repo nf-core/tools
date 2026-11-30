@@ -49,3 +49,40 @@ def test_parse_false_uses_regex():
     src = NextflowSource("<!-- TODO nf-core: fill in -->\n", parse=False)
     assert src.root is None
     assert [m.line for m in src.find(TODO_RULE)] == [1]
+
+
+def _rule(rule):
+    return {"id": "test_rule", "language": "nextflow", "message": "m", "rule": rule}
+
+
+@needs_parser
+def test_multi_capture_named_nodes_only():
+    [match] = NextflowSource("x = foo(1, 2)").find(_rule({"pattern": "foo($$$ARGS)"}))
+    assert match.captures == {"ARGS": ["1", "2"]}
+
+
+@needs_parser
+def test_pattern_object_captures():
+    rule = _rule({"pattern": {"context": "foo($A)", "selector": "call_expression"}})
+    [match] = NextflowSource("x = foo(1)").find(rule)
+    assert match.captures == {"A": "1"}
+
+
+@needs_parser
+def test_error_checker_uses_env_library(tmp_path, monkeypatch):
+    import shutil
+    from pathlib import Path
+
+    import tree_sitter_nextflow
+
+    package_lib = next(Path(tree_sitter_nextflow.__file__).parent.glob("_binding*"))
+    lib = tmp_path / "libnextflow.so"
+    shutil.copy(package_lib, lib)
+    monkeypatch.setenv("NFCORE_TREE_SITTER_NEXTFLOW_LIB", str(lib))
+    nf_ast._error_checker.cache_clear()
+    try:
+        assert nf_ast._error_checker() is not None
+        assert nf_ast.has_parse_errors("workflow { foo(1 }") is True  # MISSING ')'
+        assert nf_ast.has_parse_errors("workflow { foo(1) }") is False
+    finally:
+        nf_ast._error_checker.cache_clear()
