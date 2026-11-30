@@ -283,6 +283,9 @@ class PipelineCreate:
         # Make the new pipeline
         self.render_template()
 
+        # Before the RO-Crate, which picks up the rendered image. Not in render_template, so lint skips the render.
+        self.make_metro_map()
+
         if self.config.skip_features is None or "rocrate" not in self.config.skip_features:
             # Create the RO-Crate metadata file (needs network access, so it is not part of render_template)
             rocrate_obj = ROCrate(self.outdir)
@@ -388,9 +391,6 @@ class PipelineCreate:
         if self.config.is_nfcore:
             # Make a logo and save it, if it is a nf-core pipeline
             self.make_pipeline_logo()
-
-        # Render the metro-map images from assets/metro_map.mmd, if present
-        self.make_metro_map()
 
         # Update the .nf-core.yml with linting configurations
         self.fix_linting()
