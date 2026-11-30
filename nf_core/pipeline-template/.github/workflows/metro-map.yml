@@ -24,10 +24,9 @@ jobs:
 
       - name: Render metro map
         id: metro
-        uses: seqeralabs/nf-metro@v2
+        uses: seqeralabs/nf-metro@3.0.0
         with:
           input: assets/metro_map.mmd
-          theme: nfcore
 
       - name: Commit & push regenerated images
         if: {% raw %}steps.metro.outputs.changed == 'true'

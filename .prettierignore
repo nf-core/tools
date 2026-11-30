@@ -1,6 +1,4 @@
 email_template.html
-docs/api/_build
-testing
 nf_core/module-template/meta.yml
 nf_core/pipeline-template/nextflow_schema.json
 nf_core/pipeline-template/modules.json
@@ -12,6 +10,3 @@ nf_core/pipeline-template/.github/workflows/pr-comment.yml
 nf_core/pipeline-template/.github/workflows/metro-map.yml
 nf_core/pipeline-template/.pre-commit-config.yaml
 tests/data/pipeline_create_template_skip.yml
-# don't run on things handled by ruff
-*.py
-*.pyc
