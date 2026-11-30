@@ -277,7 +277,7 @@ def _load_source(path: Path, mtime_ns: int, size: int) -> NextflowSource:
     return NextflowSource(text, path, parse=path.suffix in NEXTFLOW_EXTENSIONS)
 
 
-def find_matches(rule_config: dict, files: Iterable[Path | str], regex_unparseable: bool = False):
+def find_matches(rule_config: dict, files: Iterable[Path], regex_unparseable: bool = False):
     """Yield ``(file, line_number, snippet)`` for every rule match across files.
 
     Prefer :class:`NextflowSource` in new code. Each Nextflow/Groovy file is matched
@@ -289,7 +289,7 @@ def find_matches(rule_config: dict, files: Iterable[Path | str], regex_unparseab
     ``regex_unparseable`` is True (for rules that target all file types, like
     TODOs); this is the same whether or not the parser is installed.
     """
-    for file in map(Path, files):
+    for file in files:
         if file.suffix not in NEXTFLOW_EXTENSIONS and not regex_unparseable:
             continue
         try:
