@@ -1,24 +1,20 @@
 """Structural (AST-based) matching of Nextflow code via ast-grep.
 
 Uses the tree-sitter-nextflow grammar (https://github.com/nextflow-io/tree-sitter-nextflow)
-registered as an ast-grep custom language. The compiled parser library is discovered from:
+registered as an ast-grep custom language. The compiled parser library is taken from:
 
-1. The ``NFCORE_TREE_SITTER_NEXTFLOW_LIB`` environment variable (path to
-   ``libnextflow.so`` / ``libnextflow.dylib``),
+1. The ``NFCORE_TREE_SITTER_NEXTFLOW_LIB`` environment variable (path to a locally
+   built ``libnextflow.so`` / ``libnextflow.dylib``, e.g. to test grammar changes), or
 2. The installed ``tree-sitter-nextflow`` package (its compiled binding
-   exports the ``tree_sitter_nextflow`` symbol ast-grep needs), or
-3. A global ast-grep install (``~/.config/ast-grep/sgconfig.yml``), as set up by
-   tree-sitter-nextflow's ``install-ast-grep.sh --global``.
+   exports the ``tree_sitter_nextflow`` symbol ast-grep needs).
 
-If none is available, :func:`parser_available` returns ``False`` and callers
+If neither is available, :func:`parser_available` returns ``False`` and callers
 should fall back to text-based matching.
 """
 
 import logging
 import os
-import platform
 import re
-import sys
 from collections.abc import Iterable
 from functools import cache
 from importlib.metadata import PackageNotFoundError, version
@@ -37,19 +33,6 @@ log = logging.getLogger(__name__)
 #: definitions usually fail to parse and fall back to regex matching.
 NEXTFLOW_EXTENSIONS = {".nf", ".config", ".groovy"}
 
-GLOBAL_SGCONFIG = Path.home() / ".config" / "ast-grep" / "sgconfig.yml"
-
-
-def _platform_triple() -> str | None:
-    """Rust-style target triple used as libraryPath key in sgconfig.yml."""
-    arch = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64", "amd64": "x86_64"}.get(
-        platform.machine().lower()
-    )
-    os_part = {"darwin": "apple-darwin", "linux": "unknown-linux-gnu", "win32": "pc-windows-msvc"}.get(sys.platform)
-    if arch and os_part:
-        return f"{arch}-{os_part}"
-    return None
-
 
 def _find_library() -> Path | None:
     """Locate the compiled tree-sitter-nextflow parser library."""
@@ -61,28 +44,9 @@ def _find_library() -> Path | None:
 
     try:
         import tree_sitter_nextflow
-
-        lib = next(Path(tree_sitter_nextflow.__file__).parent.glob("_binding*"), None)
-        if lib is not None:
-            return lib
     except ImportError:
-        pass
-
-    if GLOBAL_SGCONFIG.is_file():
-        try:
-            with open(GLOBAL_SGCONFIG) as fh:
-                config = yaml.safe_load(fh)
-            library_path = config["customLanguages"]["nextflow"]["libraryPath"]
-            if isinstance(library_path, dict):
-                library_path = library_path.get(_platform_triple())
-            if library_path:
-                lib = GLOBAL_SGCONFIG.parent / library_path
-                if lib.is_file():
-                    return lib
-        except (KeyError, TypeError, yaml.YAMLError) as e:
-            log.debug(f"Could not read nextflow language from {GLOBAL_SGCONFIG}: {e}")
-
-    return None
+        return None
+    return next(Path(tree_sitter_nextflow.__file__).parent.glob("_binding*"), None)
 
 
 @cache
