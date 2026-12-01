@@ -71,6 +71,19 @@ If you would like to contribute to this package, please see the [contributing gu
 
 For further information or help, don't hesitate to get in touch on the [Slack `#tools` channel](https://nfcore.slack.com/channels/tools) (you can join with [this invite](https://nf-co.re/join/slack)).
 
+## Open Source support
+
+We also thank the following organisations for supporting nf-core through providing us 'open source plans' of their services:
+
+<p align="center">
+  <a href="https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=nf-core"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://codspeed.io/codspeed-logo-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://codspeed.io/codspeed-logo-light.svg">
+      <img alt="CodSpeed logo" src="https://codspeed.io/codspeed-logo-light.svg" height="60" align="middle"></picture></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://runs-on.com"><img alt="RunsOn logo" src="https://avatars.githubusercontent.com/u/150241074" height="120" align="middle"></a>
+</p>
+
 ## Citation
 
 If you use `nf-core tools` in your work, please cite the `nf-core` publication as follows:
