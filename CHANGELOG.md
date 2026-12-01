@@ -15,7 +15,6 @@
 - don't run `nextflow config` when loading the `.nf-core.yml` of a non-pipeline repository ([#4632](https://github.com/nf-core/tools/pull/4632))
 - add open source support section to readme ([#4656](https://github.com/nf-core/tools/pull/4656))
 - add type hints to commands ([#4594](https://github.com/nf-core/tools/pull/4594))
-- add type hints to commands. Fix a comment in template sync PR when no blog post given. ([#4594](https://github.com/nf-core/tools/pull/4594))
 
 ### Linting
 
