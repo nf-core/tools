@@ -73,7 +73,7 @@ For further information or help, don't hesitate to get in touch on the [Slack `#
 
 ## Open Source support
 
-We also thank the following organisations for supporting nf-core through providing us 'open source plans' of their services:
+We thank the following services for supporting nf-core through providing us 'open source plans' of their services:
 
 <p align="center">
   <a href="https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=nf-core"><picture>
