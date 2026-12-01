@@ -283,7 +283,7 @@ class PipelineCreate:
         # Make the new pipeline
         self.render_template()
 
-        # Before the RO-Crate, which picks up the rendered image. Not in render_template, so lint skips the render.
+         # Render the metro-map images from assets/metro_map.mmd, if present
         self.make_metro_map()
 
         if self.config.skip_features is None or "rocrate" not in self.config.skip_features:
