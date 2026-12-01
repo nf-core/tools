@@ -819,7 +819,7 @@ def pipeline_schema() -> None:
 )
 @click.argument(
     "pipeline",
-    required=False,
+    required=True,
     metavar="<pipeline name>",
     shell_complete=autocomplete_pipelines,
 )
