@@ -1,0 +1,35 @@
+# ast-grep lint rule (https://ast-grep.github.io/guide/project/lint-rule.html)
+id: main_nf_versions_yml_topic
+language: nextflow
+severity: warning
+message: >-
+  `versions.yml` topic outputs are only for template scripts; inline version commands should
+  emit `tuple val("${task.process}"), val('<tool>'), eval(...), topic: versions`.
+note: |
+  `path "versions.yml", emit: versions, topic: versions` is only valid for
+  template-backed modules. Inline version commands should emit version tuples
+  directly with `topic: versions`.
+# No fallback-regex: the check spans the output and script sections, so main_nf.py
+# keeps a line-based fallback for files that cannot be parsed.
+rule:
+  kind: process_definition
+  all:
+    - has:
+        kind: output_section
+        has:
+          kind: expression_statement
+          all:
+            - has:
+                kind: string
+                regex: ^["']versions\.yml["']$
+                stopBy: end
+            - has:
+                kind: named_argument
+                regex: ^topic:\s*versions$
+                stopBy: end
+    - has:
+        kind: script_section
+        has:
+          kind: string
+          regex: '>\s*versions\.yml|END_VERSIONS'
+          stopBy: end

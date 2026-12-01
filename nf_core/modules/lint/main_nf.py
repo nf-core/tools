@@ -4,12 +4,14 @@ Lint the main.nf file of a module
 
 import logging
 import re
+from pathlib import Path
 
 from rich.progress import Progress
 
 from nf_core.components.components_differ import ComponentsDiffer
 from nf_core.components.nfcore_component import NFCoreComponent
 from nf_core.modules.lint.meta_yml import _load_skip_nf_test_sets
+from nf_core.nextflow.nf_ast import NextflowSource, load_rule
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +114,12 @@ def main_nf(
     equal the number of ``emit:`` outputs whose name starts with ``versions``.
     A warning is issued if a legacy YAML-based ``versions`` emit is used instead
     of a topic output.
+
+    main_nf_versions_yml_topic
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+    A ``versions.yml`` topic output is only valid for template-backed modules.
+    Modules with inline version commands should emit version tuples directly.
 
     """
 
@@ -280,6 +288,16 @@ def main_nf(
             module.failed.append(
                 ("main_nf", "main_nf_shell_template", "No `template` found in `shell` block", module.main_nf)
             )
+
+    if _has_inline_versions_yml_topic_output(lines_j, lines, script_lines + shell_lines + exec_lines):
+        module.warned.append(
+            (
+                "main_nf",
+                "main_nf_versions_yml_topic",
+                load_rule(RULES_DIR / "main_nf_versions_yml_topic.yml")["message"],
+                module.main_nf,
+            )
+        )
 
     # Check whether 'meta' is emitted when given as input
     if inputs and "meta" in inputs:
@@ -982,6 +1000,26 @@ def _parse_output_topics(module, line: str) -> list[str]:
                     )
 
     return output
+
+
+RULES_DIR = Path(__file__).parent / "rules"
+_INLINE_VERSIONS_YML_RE = re.compile(r">\s*versions\.yml|END_VERSIONS")
+
+
+def _has_inline_versions_yml_topic_output(source: str, output_lines: list[str], command_lines: list[str]) -> bool:
+    """True if a process publishes ``versions.yml`` to the versions topic but writes it inline.
+
+    Structural check: ``rules/main_nf_versions_yml_topic.yml``. The rule spans the output and
+    script sections, which a line regex cannot express, so files that cannot be parsed use
+    the given output and script lines instead.
+    """
+    src = NextflowSource(source)
+    if src.structural:
+        return src.matches(load_rule(RULES_DIR / "main_nf_versions_yml_topic.yml"))
+    return any(
+        re.search(r"path\s*\(?[\"']versions\.yml[\"']\)?", line) and re.search(r"topic:\s*versions\b", line)
+        for line in output_lines
+    ) and any(_INLINE_VERSIONS_YML_RE.search(line) for line in command_lines)
 
 
 def _is_empty(line):
