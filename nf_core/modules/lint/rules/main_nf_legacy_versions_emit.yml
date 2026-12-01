@@ -1,0 +1,25 @@
+# ast-grep lint rule (https://ast-grep.github.io/guide/project/lint-rule.html)
+id: main_nf_legacy_versions_emit
+language: nextflow
+severity: warning
+message: Module emits software versions YAML, please update this to topics output
+note: |
+  Legacy `emit: versions` outputs should migrate to version tuple outputs with
+  `topic: versions`. Template-backed modules that also set `topic: versions`
+  are intentionally allowed.
+metadata:
+  # Same check line by line, for files that cannot be parsed
+  fallback-regex: ^(?!.*topic:\s*versions\b).*emit:\s*versions\b
+rule:
+  kind: expression_statement
+  inside:
+    kind: output_section
+  has:
+    kind: named_argument
+    regex: ^emit:\s*versions$
+    stopBy: end
+  not:
+    has:
+      kind: named_argument
+      regex: ^topic:\s*versions$
+      stopBy: end

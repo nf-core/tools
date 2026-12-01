@@ -7,6 +7,7 @@ import nf_core.modules.lint
 from nf_core.components.nfcore_component import NFCoreComponent
 from nf_core.modules.lint.main_nf import (
     _has_inline_versions_yml_topic_output,
+    _has_legacy_versions_emit,
     _parse_output_topics,
     check_container_link_line,
     check_nf_module_name,
@@ -43,6 +44,25 @@ process MOCK_TOOL {
     assert _has_inline_versions_yml_topic_output(source, [], [])
 
 
+@pytest.mark.skipif(not parser_available(), reason="tree-sitter-nextflow parser not available")
+@pytest.mark.parametrize(
+    "output_line, expected",
+    [
+        ('path "versions.yml", emit: versions', True),
+        ('path "versions.yml", emit: versions, topic: versions', False),
+    ],
+)
+def test_legacy_versions_emit_astgrep_detection(output_line, expected):
+    source = f"""
+process TEST {{
+    output:
+    {output_line}
+}}
+"""
+
+    assert _has_legacy_versions_emit(source) is expected
+
+
 @pytest.mark.parametrize(
     "output_line, script_line, expected",
     [
@@ -55,6 +75,17 @@ def test_inline_versions_yml_topic_output_regex_fallback(output_line, script_lin
     """Without a usable tree (here: a parse error) the checks fall back to line matching."""
     source = "process TEST {\n    output:\n    " + output_line + '\n    script:\n    """\n    (\n'
     assert _has_inline_versions_yml_topic_output(source, [output_line], [script_line]) is expected
+
+
+@pytest.mark.parametrize(
+    "output_line, expected",
+    [
+        ('path "versions.yml", emit: versions', True),
+        ('path "versions.yml", emit: versions, topic: versions', False),
+    ],
+)
+def test_legacy_versions_emit_regex_fallback(output_line, expected):
+    assert _has_legacy_versions_emit("process TEST { output:\n" + output_line + "\n (") is expected
 
 
 @pytest.mark.parametrize(

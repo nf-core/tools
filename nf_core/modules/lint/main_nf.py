@@ -340,12 +340,12 @@ def main_nf(
             module.passed.append(
                 ("main_nf", "main_nf_version_emit", "Module emits each software version", module.main_nf)
             )
-        elif "versions" in emits:
+        elif _has_legacy_versions_emit(lines_j):
             module.warned.append(
                 (
                     "main_nf",
                     "main_nf_version_emit",
-                    "Module emits software versions YAML, please update this to topics output",
+                    load_rule(RULES_DIR / "main_nf_legacy_versions_emit.yml")["message"],
                     module.main_nf,
                 )
             )
@@ -1020,6 +1020,14 @@ def _has_inline_versions_yml_topic_output(source: str, output_lines: list[str], 
         re.search(r"path\s*\(?[\"']versions\.yml[\"']\)?", line) and re.search(r"topic:\s*versions\b", line)
         for line in output_lines
     ) and any(_INLINE_VERSIONS_YML_RE.search(line) for line in command_lines)
+
+
+def _has_legacy_versions_emit(source: str) -> bool:
+    """True if an output uses ``emit: versions`` without ``topic: versions``.
+
+    See ``rules/main_nf_legacy_versions_emit.yml`` (structural, with a line regex fallback).
+    """
+    return NextflowSource(source).matches(load_rule(RULES_DIR / "main_nf_legacy_versions_emit.yml"))
 
 
 def _is_empty(line):
