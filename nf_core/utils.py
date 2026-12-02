@@ -733,10 +733,10 @@ def poll_nfcore_web_api(api_url: str, post_data: dict | None = None) -> dict:
     with requests_cache.disabled():
         try:
             if post_data is None:
-                response = requests.get(api_url, headers={"Cache-Control": "no-cache"})
+                response = requests.get(api_url, headers={"Cache-Control": "no-cache"}, timeout=30)
             else:
                 log.debug(f"requesting {api_url} with {post_data}")
-                response = requests.post(url=api_url, data=post_data)
+                response = requests.post(url=api_url, data=post_data, timeout=30)
         except requests.exceptions.Timeout as e:
             raise AssertionError(f"URL timed out: {api_url}") from e
         except requests.exceptions.ConnectionError as e:
@@ -911,8 +911,8 @@ def get_biocontainer_tag(package, version):
         return datetime.datetime.strptime(tag_date, "%Y-%m-%dT%H:%M:%SZ")
 
     try:
-        response = requests.get(biocontainers_api_url)
-    except requests.exceptions.ConnectionError as e:
+        response = requests.get(biocontainers_api_url, timeout=30)
+    except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
         raise LookupError("Could not connect to biocontainers.pro API") from e
     else:
         if response.status_code == 200:

@@ -61,3 +61,10 @@ repos:
         entry: python3 docs/api/check_lint_docstrings.py
         priority: 20
         files: ^nf_core/(modules|subworkflows)/lint/.*\.py$
+      - id: ci-context
+        name: ci context
+        language: system
+        entry: bash scripts/ci-context.sh
+        always_run: true
+        pass_filenames: false
+        priority: 20
