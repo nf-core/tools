@@ -9,6 +9,7 @@
 - avoid prek input overload and forward `--verbose` to it ([#4272](https://github.com/nf-core/tools/pull/4272))
 - limit get_wf_files to only consider files not ignored by git and remove `Pipeline.list_files()` in favour of it ([#4593](https://github.com/nf-core/tools/pull/4593))
 - make docker builds faster ([#4614](https://github.com/nf-core/tools/pull/4614))
+- Centralize Nextflow subprocess calls and add a batch lint helper that preserves findings when Nextflow exits with a nonzero status ([#4533](https://github.com/nf-core/tools/issues/4533))
 
 ### Linting
 
