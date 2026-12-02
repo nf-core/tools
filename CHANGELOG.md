@@ -13,6 +13,7 @@
 - limit get_wf_files to only consider files not ignored by git and remove `Pipeline.list_files()` in favour of it ([#4593](https://github.com/nf-core/tools/pull/4593))
 - make docker builds faster ([#4614](https://github.com/nf-core/tools/pull/4614))
 - don't run `nextflow config` when loading the `.nf-core.yml` of a non-pipeline repository ([#4632](https://github.com/nf-core/tools/pull/4632))
+- add open source support section to readme ([#4656](https://github.com/nf-core/tools/pull/4656))
 
 ### Linting
 
@@ -26,6 +27,8 @@
 - Fix lint and update crash when a module patch removes `---` ([#4617](https://github.com/nf-core/tools/pull/4617))
 - Make conda-lock path always relative to repo root in `meta.yml` ([#4612](https://github.com/nf-core/tools/pull/4612))
 - speed up installing and updating modules and subworkflows by reading files from git instead of checking out old commits ([#4633](https://github.com/nf-core/tools/pull/4633))
+- Mark a missing final newline in module and subworkflow patches, so patches that reach the end of such a file apply again ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
+- Mark a missing final newline in module and subworkflow patches, so patches that reach the end of such a file apply again ([#4643](https://github.com/nf-core/tools/pull/4643))
 
 ### Template
 
@@ -37,6 +40,7 @@
 - cleanup included components ([#4604](https://github.com/nf-core/tools/pull/4604))
 - skip `latest-everything` nf-test runs on PRs to `main`/`master` ([#4393](https://github.com/nf-core/tools/pull/4393))
 - retry tasks whose container could not be pulled or started ([#4645](https://github.com/nf-core/tools/pull/4645))
+- Write topic versions as YAML strings, so versions such as `1.20` stay as written; pipeline snapshots need updating, as numeric topic versions are now stored as strings (`1.2` becomes `"1.20"`) ([#4648](https://github.com/nf-core/tools/pull/4648))
 
 ## v4.2.2 - [Metropolitan Mouse Patch 2](https://github.com/nf-core/tools/releases/tag/4.2.2) - [2026-11-12]
 

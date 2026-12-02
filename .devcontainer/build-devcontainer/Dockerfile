@@ -1,6 +1,6 @@
 # devcontainers/miniconda image based on debian (bookworm)
 # see tags and images: https://mcr.microsoft.com/en-us/artifact/mar/devcontainers/miniconda/tags
-FROM mcr.microsoft.com/devcontainers/miniconda@sha256:c8a96d3426476d967a14b03a65b2914a4149de3f79c01741d38dc6f14c7c6d00 AS build
+FROM mcr.microsoft.com/devcontainers/miniconda@sha256:94664867d503ef3f18b317cea05090a26b6bac1a9adce64a2f9c89afcc960f97 AS build
 
 # Replace the Anaconda defaults channels (which require accepting their Terms of Service)
 # with conda-forge and bioconda. Uses --system because defaults is set in /opt/conda/.condarc
@@ -29,7 +29,7 @@ COPY . /root/nfcore-tools/
 RUN uv pip install --system --no-cache-dir /root/nfcore-tools/
 
 # Final stage to copy only the required files after installation
-FROM mcr.microsoft.com/devcontainers/base:2.2.5-debian12@sha256:99f5250dd2d5f8b11046d5662dd94c1e3c1dae56b560c7caad5ceb7edf349046 AS final
+FROM mcr.microsoft.com/devcontainers/base:2.2.7-debian12@sha256:06701e75787b0b948709e803f95b42cabf37607b1c308c57471d6f0252149d87 AS final
 
 # Copy only the conda environment and site-packages from build stage
 COPY --from=build /opt/conda /opt/conda
