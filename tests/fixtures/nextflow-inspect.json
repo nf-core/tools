@@ -1,0 +1,68 @@
+{
+  "command": [
+    "nextflow",
+    "inspect",
+    "-format",
+    "json",
+    "main.nf"
+  ],
+  "environment": {
+    "NXF_OFFLINE": "true",
+    "NXF_ANSI_LOG": "false",
+    "NXF_SYNTAX_PARSER": "v2"
+  },
+  "workflows": {
+    "good": "process HELLO {\n    container 'alpine:3'\n    output:\n    stdout\n    script:\n    'echo hello'\n}\nworkflow {\n    HELLO()\n}\n",
+    "bad": "process HELLO {\n    if (true) { container 'alpine:3' }\n    output:\n    stdout\n    script:\n    'echo hello'\n}\nworkflow {\n    HELLO()\n}\n"
+  },
+  "captures": [
+    {
+      "version": "25.10.4",
+      "agent_mode": false,
+      "workflow": "good",
+      "returncode": 0,
+      "stdout": "{\n    \"processes\": [\n        {\n            \"name\": \"HELLO\",\n            \"container\": \"alpine:3\"\n        }\n    ]\n}\n",
+      "stderr": ""
+    },
+    {
+      "version": "25.10.4",
+      "agent_mode": false,
+      "workflow": "bad",
+      "returncode": 1,
+      "stdout": "\nError main.nf:2:5: Invalid process directive\n│   2 |     if (true) { container 'alpine:3' }\n╰     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n\nERROR ~ Script compilation failed\n\n\n",
+      "stderr": ""
+    },
+    {
+      "version": "26.10.0",
+      "agent_mode": false,
+      "workflow": "good",
+      "returncode": 0,
+      "stdout": "{\n    \"processes\": [\n        {\n            \"name\": \"HELLO\",\n            \"container\": \"alpine:3\"\n        }\n    ]\n}\n",
+      "stderr": ""
+    },
+    {
+      "version": "26.10.0",
+      "agent_mode": false,
+      "workflow": "bad",
+      "returncode": 1,
+      "stdout": "\nError main.nf:2:5: Invalid process directive\n│   2 |     if (true) { container 'alpine:3' }\n╰     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n\n",
+      "stderr": "ERROR ~ Script compilation failed\n\n\n"
+    },
+    {
+      "version": "26.10.0",
+      "agent_mode": true,
+      "workflow": "good",
+      "returncode": 0,
+      "stdout": "[PIPELINE] main.nf | profile=standard\n[WORKDIR] /tmp/nf4533-1a6llz/good/work\n{\n    \"processes\": [\n        {\n            \"name\": \"HELLO\",\n            \"container\": \"alpine:3\"\n        }\n    ]\n}\n\n[SUCCESS] completed=0 failed=0 cached=0\n",
+      "stderr": ""
+    },
+    {
+      "version": "26.10.0",
+      "agent_mode": true,
+      "workflow": "bad",
+      "returncode": 1,
+      "stdout": "\nError main.nf:2:5: Invalid process directive\n│   2 |     if (true) { container 'alpine:3' }\n╰     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\n\n\n[FAILED] completed=0 failed=0 cached=0\n[ERROR] ERROR ~ Script compilation failed\n\n\n",
+      "stderr": ""
+    }
+  ]
+}
