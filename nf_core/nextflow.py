@@ -85,6 +85,11 @@ def config(path: Path) -> NextflowRun:
     return run(["config", "-o", "json", str(path)])
 
 
+def lint(paths: Sequence[str | Path]) -> NextflowRun:
+    """Lint all paths in one invocation. Read findings with ``json()`` even on a nonzero exit."""
+    return _run(["lint", "-o", "json", *map(str, paths)])
+
+
 # This is the minimal version of Nextflow required to fetch containers with `nextflow inspect`
 NF_INSPECT_MIN_NF_VERSION = (25, 4, 4, False)
 

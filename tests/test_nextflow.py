@@ -65,6 +65,19 @@ def test_inspect_passes_paths_as_single_arguments(tmp_path):
     )
 
 
+def test_lint_preserves_json_findings_on_nonzero_exit():
+    paths = [Path("first file.nf"), Path("second file.nf")]
+    args = ["nextflow", "lint", "-o", "json", "first file.nf", "second file.nf"]
+    findings = {"errors": [{"filename": str(path), "message": "Invalid process directive"} for path in paths]}
+    child = subprocess.CompletedProcess(args, 1, json.dumps(findings).encode(), b"")
+    with patch("subprocess.run", return_value=child) as invoke:
+        result = nextflow.lint(paths)
+
+    invoke.assert_called_once_with(args, capture_output=True, check=False)
+    assert result.returncode == 1
+    assert result.json() == findings
+
+
 def test_os_launch_error_fallbacks(tmp_path, monkeypatch):
     monkeypatch.setenv("NXF_HOME", str(tmp_path))
     monkeypatch.setenv("NXF_ASSETS", str(tmp_path / "absent"))
