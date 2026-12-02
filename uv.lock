@@ -1737,7 +1737,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.2.1" },
     { name = "pygithub" },
     { name = "pyyaml" },
-    { name = "questionary", specifier = ">=2.0.1" },
+    { name = "questionary", specifier = ">=2.1.1" },
     { name = "refgenie" },
     { name = "repo2rocrate" },
     { name = "requests" },
