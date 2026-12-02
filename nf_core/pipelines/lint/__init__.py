@@ -13,6 +13,7 @@ from pathlib import Path
 import git
 import rich
 import rich.progress
+import yaml
 from git.exc import InvalidGitRepositoryError
 from rich.console import group
 from rich.markdown import Markdown
@@ -188,15 +189,25 @@ class PipelineLint(nf_core.utils.Pipeline):
 
         Add parsed config to the `self.lint_config` class attribute.
         """
-        _, tools_config = nf_core.utils.load_tools_config(self.wf_path)
+        config_fn, tools_config = nf_core.utils.load_tools_config(self.wf_path)
         self.lint_config = getattr(tools_config, "lint", None) or None
         self.template_config = getattr(tools_config, "template", None)
         is_correct = True
         # Check if we have any keys that don't match lint test names
-        if self.lint_config is not None:
-            for k, v in self.lint_config:
-                if v is not None and k != "nfcore_components" and k not in self.lint_tests:
-                    # nfcore_components is an exception to allow custom pipelines without nf-core components
+        if self.lint_config is not None and config_fn is not None:
+            known_tests = {
+                *self._get_all_lint_tests(release_mode=True),
+                *ComponentLint.get_all_module_lint_tests(is_pipeline=True),
+                *ComponentLint.get_all_module_lint_tests(is_pipeline=False),
+                *ComponentLint.get_all_subworkflow_lint_tests(is_pipeline=True),
+                *ComponentLint.get_all_subworkflow_lint_tests(is_pipeline=False),
+                "nfcore_components",
+            }
+            # Inspect raw names without retaining extra fields in the shared model.
+            with config_fn.open() as fh:
+                lint_config = yaml.safe_load(fh)["lint"]
+            for k in lint_config:
+                if k not in known_tests:
                     log.warning(f"Found unrecognised test name '{k}' in pipeline lint config")
                     is_correct = False
 

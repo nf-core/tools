@@ -17,6 +17,7 @@
 
 ### Linting
 
+- Recognise release-only lint checks in normal pipeline lint configuration while reporting unknown check names ([#4660](https://github.com/nf-core/tools/pull/4660)).
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
 
