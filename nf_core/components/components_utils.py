@@ -180,12 +180,15 @@ def get_components_to_install(
                         component_dict: dict[str, str] = {"name": component_name}
                         subworkflows[component_name] = component_dict
                     else:
-                        name_split = name.lower().split("_")
-                        component_name = "/".join(name_split)
-                        component_dict = {
-                            "name": component_name,
-                        }
-                        modules[component_name] = component_dict
+                        parts = Path(link).parts
+                        if parts[:4] == ("..", "..", "..", "modules") and len(parts) >= 6:
+                            module_parts = parts[5:]
+                            if len(module_parts) > 1 and module_parts[-1] in ("main", "main.nf"):
+                                module_parts = module_parts[:-1]
+                            component_name = "/".join(module_parts)
+                        else:
+                            component_name = "/".join(name.lower().split("_"))
+                        modules[component_name] = {"name": component_name}
                 elif link.startswith("../"):
                     component_name = name.lower()
                     component_dict = {"name": component_name}
