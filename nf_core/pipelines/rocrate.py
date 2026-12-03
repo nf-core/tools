@@ -314,16 +314,30 @@ class ROCrate:
                 if v
             }
 
-            author_id = self._get_author_identifier(author)
-            author_entity = self.crate.add(Person(self.crate, author_id, properties=properties))
+            email = properties.pop("email", [])
+            emails = [value for value in (email if isinstance(email, list) else [email]) if value]
+            author_id = self._get_author_identifier({**author, "email": emails})
+            author_entity = self.crate.get(author_id) if author_id else None
+            previous_email = author_entity.get("email", []) if author_entity is not None else []
+            previous_emails = previous_email if isinstance(previous_email, list) else [previous_email]
+            emails = list(dict.fromkeys(value for value in [*previous_emails, *emails] if value))
+            if emails:
+                properties["email"] = emails[0] if len(emails) == 1 else emails
+            if author_entity is None:
+                author_entity = self.crate.add(Person(self.crate, author_id, properties=properties))
+            else:
+                for key, value in properties.items():
+                    author_entity[key] = value
             for mode in author.get("contribution", ["contributor"]):
-                wf_file.append_to(mode, author_entity)
+                existing = wf_file.get(mode, [])
+                if author_entity not in (existing if isinstance(existing, list) else [existing]):
+                    wf_file.append_to(mode, author_entity)
 
     def _get_author_identifier(self, author: dict) -> str | None:
         if orcid := author.get("orcid") or get_orcid(author["name"]):
             return orcid
         if email := author.get("email"):
-            return f"#{email}"
+            return f"#{email[0] if isinstance(email, list) else email}"
         return None
 
     def _get_git_email_for_name(self, name: str) -> str:
