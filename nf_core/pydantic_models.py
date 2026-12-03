@@ -122,6 +122,8 @@ class NFCoreYamlLintConfig(BaseModel):
     """ Lint nextflow_schema.json file"""
     schema_params: bool | None = None
     """ Lint schema for all params """
+    subworkflow_versions: bool | None = None
+    """ Lint for truncated subworkflow versions streams """
     system_exit: bool | None = None
     """ Lint for System.exit calls in groovy/nextflow code """
     schema_description: bool | None = None
