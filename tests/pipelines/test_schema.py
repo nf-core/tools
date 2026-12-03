@@ -413,6 +413,12 @@ class TestSchema(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self.schema_obj.validate_default_params()
 
+    def test_validate_defaults_empty_integer(self):
+        self.schema_obj.schema = {"properties": {"max_reads": {"type": "integer", "default": ""}}}
+        self.schema_obj.get_schema_defaults()
+        with self.assertRaisesRegex(AssertionError, r"\$\.max_reads"):
+            self.schema_obj.validate_default_params()
+
     def test_add_schema_found_configs(self):
         """Try adding a new parameter to the schema from the config"""
         self.schema_obj.pipeline_params = {"foo": "bar"}
