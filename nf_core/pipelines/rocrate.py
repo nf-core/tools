@@ -314,16 +314,13 @@ class ROCrate:
                 if v
             }
 
-            author_id = self._get_author_identifier(author)
-            author_entity = self.crate.get(author_id) if author_id else None
             email = properties.pop("email", [])
+            emails = [value for value in (email if isinstance(email, list) else [email]) if value]
+            author_id = self._get_author_identifier({**author, "email": emails})
+            author_entity = self.crate.get(author_id) if author_id else None
             previous_email = author_entity.get("email", []) if author_entity is not None else []
-            emails = list(
-                dict.fromkeys(
-                    (previous_email if isinstance(previous_email, list) else [previous_email])
-                    + (email if isinstance(email, list) else [email])
-                )
-            )
+            previous_emails = previous_email if isinstance(previous_email, list) else [previous_email]
+            emails = list(dict.fromkeys(value for value in [*previous_emails, *emails] if value))
             if emails:
                 properties["email"] = emails[0] if len(emails) == 1 else emails
             if author_entity is None:
