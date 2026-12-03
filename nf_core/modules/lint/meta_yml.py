@@ -184,7 +184,7 @@ def meta_yml(module_lint_object: ModuleLint, module: NFCoreComponent, allow_miss
             )
         return
 
-    # read_meta_yml returns the reverse-patched content for patched modules
+    # Read the installed metadata after checking that any patch can still be reversed.
     try:
         meta_yaml = read_meta_yml_patched(module_lint_object, module)
     except LookupError:
