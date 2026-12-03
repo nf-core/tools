@@ -6,8 +6,11 @@ import os
 import re
 import sys
 from datetime import datetime
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
+import markdown
 import requests
 import rocrate.rocrate
 from git import GitCommandError, InvalidGitRepositoryError
@@ -63,6 +66,56 @@ def custom_make_crate(
         ci_workflow=ci_workflow,
         diagram=diagram,
     )
+
+
+class _ReadmeImages(HTMLParser):
+    """Collect image URLs from rendered README markup."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.urls: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "img" and (src := dict(attrs).get("src")):
+            self.urls.append(src)
+
+
+def _find_workflow_diagram(root: Path, configured: object) -> Path | None:
+    root = root.resolve()
+    image_extensions = {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+    def valid_image(relative: Path) -> bool:
+        path = root / relative
+        return (
+            not relative.is_absolute()
+            and ".." not in relative.parts
+            and relative.suffix.lower() in image_extensions
+            and path.resolve().is_relative_to(root)
+            and path.is_file()
+        )
+
+    if isinstance(configured, str) and configured and valid_image(Path(configured)):
+        return Path(configured)
+
+    pattern = re.compile(r"(?:metro|tube|subway)_map", re.IGNORECASE)
+    if (readme := root / "README.md").is_file():
+        images = _ReadmeImages()
+        images.feed(markdown.markdown(readme.read_text()))
+        for image in images.urls:
+            try:
+                url = urlsplit(image)
+            except ValueError:
+                continue
+            candidate = Path(unquote(url.path))
+            if not url.scheme and not url.netloc and pattern.search(candidate.name) and valid_image(candidate):
+                return candidate
+
+    # Keep directory discovery for pipelines without an explicit diagram.
+    for path in sorted(root.rglob("*.png")):
+        candidate = path.relative_to(root)
+        if pattern.search(candidate.name) and valid_image(candidate):
+            return candidate
+    return None
 
 
 class ROCrate:
@@ -150,23 +203,9 @@ class ROCrate:
             raise ValueError("Pipeline object not loaded")
 
         manifest = self.pipeline_obj.nf_config.get("manifest", {})
-        diagram: Path | None = None
-        if manifest.get("diagram"):
-            candidate = Path(manifest["diagram"])
-            root = self.pipeline_dir.resolve()
-            if not candidate.is_absolute() and ".." not in candidate.parts:
-                path = root / candidate
-                if path.resolve().is_relative_to(root) and path.is_file():
-                    diagram = candidate
-
-        # Fall back to the conventional metro-map name for older pipelines.
-        if diagram is None:
-            pattern = re.compile(r".*?(metro|tube|subway)_(map).*?\.png", re.IGNORECASE)
-            for file in sorted(self.pipeline_dir.rglob("*.png")):
-                if pattern.match(file.name) and file.is_file():
-                    log.debug(f"Found diagram: {file}")
-                    diagram = file.relative_to(self.pipeline_dir)
-                    break
+        diagram = _find_workflow_diagram(self.pipeline_dir, manifest.get("diagram"))
+        if diagram is not None:
+            log.debug(f"Found diagram: {diagram}")
 
         self.crate = custom_make_crate(
             self.pipeline_dir,

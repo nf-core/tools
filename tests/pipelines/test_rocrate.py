@@ -454,3 +454,46 @@ class TestROCrate(TestPipelines):
 
         # check creativeWorkStatus is Stable
         self.assertEqual(crate["@graph"][0]["creativeWorkStatus"], "Stable")
+
+
+def test_update_rocrate_prefers_current_readme_diagram(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from nf_core.pipelines.rocrate import ROCrate
+
+    pictures = tmp_path / "docs" / "images"
+    pictures.mkdir(parents=True)
+    older = "docs/images/example_metro_map.png"
+    current = "docs/images/example_metro_map_2.1.0.png"
+    explicit = "docs/images/current.svg"
+    (tmp_path / older).touch()
+    (tmp_path / current).touch()
+    (tmp_path / explicit).touch()
+    (tmp_path / "main.nf").write_text("workflow {}\n")
+    (tmp_path / "nextflow.config").write_text("manifest {\n  name = 'nf-core/example'\n}\n")
+    (tmp_path / "LICENSE").write_text("MIT License\n")
+    readme = tmp_path / "README.md"
+    readme.write_text(f"![Diagram]({older}?raw=true)\n")
+    monkeypatch.setattr(
+        "nf_core.pipelines.rocrate.requests.get",
+        lambda *args, **kwargs: SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"remote_workflows": []}),
+    )
+    wrapper = ROCrate.__new__(ROCrate)
+    wrapper.pipeline_dir = tmp_path
+    wrapper.version = "2.1.0dev"
+    manifest = {"name": "nf-core/example", "version": wrapper.version}
+    wrapper.pipeline_obj = SimpleNamespace(nf_config={"manifest": manifest}, repo=None)
+
+    def check_image(expected):
+        crate = rocrate.rocrate.ROCrate(tmp_path)
+        assert crate.mainEntity["image"].id == expected
+        if expected != older:
+            assert crate.get(older) is None
+
+    assert wrapper.create_rocrate(json_path=tmp_path)
+    check_image(older)
+    readme.write_text(f'![Diagram]({current}?raw=true "Metro map")\n')
+    for configured, want in [(None, current), ("../outside.svg", current), (explicit, explicit)]:
+        manifest["diagram"] = configured
+        assert wrapper.update_rocrate()
+        check_image(want)
