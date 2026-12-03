@@ -114,8 +114,31 @@ def main_nf(_, subworkflow: NFCoreComponent) -> tuple[list[str], list[str]]:
 
     # Check the main definition
     check_main_section(subworkflow, main_lines, included_components)
+    check_subworkflow_versions(subworkflow, subworkflow_lines, main_lines)
 
     return inputs, outputs
+
+
+def check_subworkflow_versions(subworkflow: NFCoreComponent, include_lines: list[str], main_lines: list[str]) -> None:
+    """Warn when only the first entry of a subworkflow versions channel is used."""
+    script = "\n".join(line.split("//", 1)[0] for line in main_lines)
+    includes = {
+        alias or name
+        for line in include_lines
+        if line.lstrip().startswith("include")
+        for name, alias, link in subworkflow.parse_include_statement(line)
+        if link.startswith("../") and "/modules/" not in link
+    }
+    for name in sorted(includes):
+        if re.search(rf"\b{re.escape(name)}\s*\.\s*out\s*\.\s*versions\s*\.\s*first\s*\(", script):
+            subworkflow.warned.append(
+                (
+                    "main_nf",
+                    "main_nf_subworkflow_versions_first",
+                    f"Included subworkflow '{name}' may emit multiple versions; use its full versions channel.",
+                    subworkflow.main_nf,
+                )
+            )
 
 
 def check_main_section(self, lines, included_components):
