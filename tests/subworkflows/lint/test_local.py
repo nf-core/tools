@@ -44,3 +44,47 @@ class TestSubworkflowsLintLocal(TestSubworkflows):
         assert len(subworkflow_lint.failed) == 0, f"Linting failed with {[x.__dict__ for x in subworkflow_lint.failed]}"
         assert len(subworkflow_lint.passed) > 0
         assert len(subworkflow_lint.warned) >= 0
+
+
+def test_generated_helper_has_no_unused_imports_or_todos(tmp_path):
+    from itertools import product
+    from types import SimpleNamespace
+
+    from jinja2 import Environment, PackageLoader
+
+    from nf_core.components.nfcore_component import NFCoreComponent
+    from nf_core.subworkflows.lint.main_nf import main_nf
+    from nf_core.subworkflows.lint.subworkflow_todos import subworkflow_todos
+
+    template = Environment(loader=PackageLoader("nf_core", "pipeline-template")).get_template(
+        "subworkflows/local/utils_nfcore_pipeline_pipeline/main.nf"
+    )
+    component_dir = tmp_path / "subworkflows" / "local" / "utils_nfcore_sample_pipeline"
+    component_dir.mkdir(parents=True)
+    for email, nf_schema in product((False, True), repeat=2):
+        workflow = component_dir / "main.nf"
+        workflow.write_text(
+            template.render(
+                name="nf-core/sample",
+                email=email,
+                nf_schema=nf_schema,
+                citations=True,
+                multiqc=True,
+                fastqc=True,
+                igenomes=False,
+                is_nfcore=True,
+                default_branch="main",
+            )
+        )
+        subworkflow = SimpleNamespace(
+            main_nf=workflow,
+            component_dir=component_dir,
+            parse_include_statement=NFCoreComponent.parse_include_statement,
+            passed=[],
+            warned=[],
+            failed=[],
+        )
+        main_nf(None, subworkflow)
+        subworkflow_todos(None, subworkflow)
+        assert not subworkflow.failed
+        assert not subworkflow.warned
