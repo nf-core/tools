@@ -149,18 +149,25 @@ class ROCrate:
         if self.pipeline_obj is None:
             raise ValueError("Pipeline object not loaded")
 
-        diagram: Path | None = None
-        # find files (metro|tube)_?(map)?.png in the pipeline directory or docs/ using pathlib
-        pattern = re.compile(r".*?(metro|tube|subway)_(map).*?\.png", re.IGNORECASE)
-        for file in self.pipeline_dir.rglob("*.png"):
-            if pattern.match(file.name):
-                log.debug(f"Found diagram: {file}")
-                diagram = file.relative_to(self.pipeline_dir)
-                break
-
-        # Create the RO Crate object
-
         manifest = self.pipeline_obj.nf_config.get("manifest", {})
+        diagram: Path | None = None
+        if manifest.get("diagram"):
+            candidate = Path(manifest["diagram"])
+            root = self.pipeline_dir.resolve()
+            if not candidate.is_absolute() and ".." not in candidate.parts:
+                path = root / candidate
+                if path.resolve().is_relative_to(root) and path.is_file():
+                    diagram = candidate
+
+        # Fall back to the conventional metro-map name for older pipelines.
+        if diagram is None:
+            pattern = re.compile(r".*?(metro|tube|subway)_(map).*?\.png", re.IGNORECASE)
+            for file in sorted(self.pipeline_dir.rglob("*.png")):
+                if pattern.match(file.name) and file.is_file():
+                    log.debug(f"Found diagram: {file}")
+                    diagram = file.relative_to(self.pipeline_dir)
+                    break
+
         self.crate = custom_make_crate(
             self.pipeline_dir,
             self.pipeline_dir / "main.nf",
