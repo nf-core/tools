@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Code to deal with pipeline RO (Research Object) Crates"""
 
+import contextlib
 import logging
 import os
 import re
@@ -257,7 +258,7 @@ class ROCrate:
             for topic in response.json()["names"]:
                 if topic not in topics:
                     topics.append(topic)
-        except (requests.exceptions.RequestException, ValueError, KeyError) as e:
+        except (requests.exceptions.RequestException, RuntimeError, ValueError, KeyError) as e:
             # Keep the keywords from an existing crate rather than silently dropping the pipeline topics
             topics = self._get_existing_keywords() or topics
             log.warning(f"Could not fetch pipeline topics from GitHub, using keywords {topics}: {e}")
@@ -403,7 +404,9 @@ class ROCrate:
 
             for git_author in git_contributors:
                 progress_bar.update(bump_progress, advance=1, name=git_author)
-                github_name = gh_api.safe_get(f"https://api.github.com/users/{git_author}").json().get("name")
+                github_name = None
+                with contextlib.suppress(RuntimeError):
+                    github_name = gh_api.safe_get(f"https://api.github.com/users/{git_author}").json().get("name")
                 if github_name:
                     # remove usernames (just keep names with spaces)
                     if " " in github_name and github_name not in authors:
