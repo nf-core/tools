@@ -194,9 +194,11 @@ class ROCrate:
         except FileNotFoundError:
             log.error(f"Could not find LICENSE file in {self.pipeline_dir}")
 
-        org_website = (manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
+        self.org_website = (manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
         org_name = manifest.get("organization") or "nf-core"
-        self.crate.add_jsonld({"@id": org_website, "@type": "Organization", "name": org_name, "url": org_website})
+        self.crate.add_jsonld(
+            {"@id": self.org_website, "@type": "Organization", "name": org_name, "url": self.org_website}
+        )
 
         # Set metadata for main entity file
         self.set_main_entity("main.nf")
@@ -217,8 +219,6 @@ class ROCrate:
         if self.crate.mainEntity is None:
             raise ValueError("Main entity not set")
 
-        manifest = self.pipeline_obj.nf_config.get("manifest", {})
-        org_website = (manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
         if "/" in self.crate.name:
             (org_short_name, pipeline_short_name) = self.crate.name.split("/", 1)
         else:
@@ -233,9 +233,9 @@ class ROCrate:
         self.crate.mainEntity.append_to(
             "dateModified", str(datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")), compact=True
         )
-        self.crate.mainEntity.append_to("sdPublisher", {"@id": org_website}, compact=True)
+        self.crate.mainEntity.append_to("sdPublisher", {"@id": self.org_website}, compact=True)
         # Expected URL for the documentation of this pipeline and version
-        url = "/".join((org_website, pipeline_short_name, "dev" if self.version.endswith("dev") else self.version))
+        url = "/".join((self.org_website, pipeline_short_name, "dev" if self.version.endswith("dev") else self.version))
         try:
             # Check that the URL is valid
             response = requests.head(url, allow_redirects=True, timeout=10)
