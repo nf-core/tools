@@ -104,8 +104,11 @@ class ROCrate:
 
         """
 
+        # Used in several functions below
+        self.manifest = self.pipeline_obj.nf_config.get("manifest", {})
+
         # Check that the checkout pipeline version is the same as the requested version
-        if self.version and self.version != self.pipeline_obj.nf_config.get("manifest", {}).get("version"):
+        if self.version and self.version != self.manifest.get("version"):
             # using git checkout to get the requested version
             log.info(f"Checking out pipeline version {self.version}")
             if self.pipeline_obj.repo is None:
@@ -121,7 +124,7 @@ class ROCrate:
             except GitCommandError:
                 log.error(f"Could not checkout version {self.version}")
                 sys.exit(1)
-        self.version = self.pipeline_obj.nf_config.get("manifest", {}).get("version", "")
+        self.version = self.manifest.get("version", "")
         self.make_workflow_rocrate()
 
         # Save just the JSON metadata file
@@ -163,14 +166,13 @@ class ROCrate:
 
         # Create the RO Crate object
 
-        manifest = self.pipeline_obj.nf_config.get("manifest", {})
         self.crate = custom_make_crate(
             self.pipeline_dir,
             self.pipeline_dir / "main.nf",
-            manifest.get("homePage", ""),
-            manifest.get("name", ""),
-            manifest.get("version", ""),
-            manifest.get("nextflowVersion", ""),
+            self.manifest.get("homePage", ""),
+            self.manifest.get("name", ""),
+            self.manifest.get("version", ""),
+            self.manifest.get("nextflowVersion", ""),
             diagram=diagram,
         )
 
@@ -194,8 +196,8 @@ class ROCrate:
         except FileNotFoundError:
             log.error(f"Could not find LICENSE file in {self.pipeline_dir}")
 
-        self.org_website = (manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
-        org_name = manifest.get("organization") or "nf-core"
+        self.org_website = (self.manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
+        org_name = self.manifest.get("organization") or "nf-core"
         self.crate.add_jsonld(
             {"@id": self.org_website, "@type": "Organization", "name": org_name, "url": self.org_website}
         )
@@ -298,11 +300,10 @@ class ROCrate:
         """
         Add workflow authors to the crate
         """
-        manifest = self.pipeline_obj.nf_config.get("manifest", {})
         contributors = []
-        if manifest.get("contributors"):
+        if self.manifest.get("contributors"):
             contributors = self.parse_manifest_contributors()
-        if not contributors and manifest.get("author"):
+        if not contributors and self.manifest.get("author"):
             if self.pipeline_obj.repo:
                 contributors = self.parse_manifest_authors()
             else:
@@ -377,7 +378,7 @@ class ROCrate:
 
     def parse_manifest_authors(self) -> list:
         # parse manifest.author"
-        authors = [a.strip() for a in self.pipeline_obj.nf_config.get("manifest", {}).get("author", "").split(",")]
+        authors = [a.strip() for a in self.manifest.get("author", "").split(",")]
         # remove duplicates
         authors = list(set(authors))
         log.debug(f"Authors: {authors}")
@@ -432,7 +433,7 @@ class ROCrate:
     def parse_manifest_contributors(self) -> list:
         field_names = ["name", "affiliation", "github", "contribution", "orcid", "email"]
         # Grab the contributor list directly from the nested config (already a list[dict])
-        contributors = self.pipeline_obj.nf_config.get("manifest", {}).get("contributors", [])
+        contributors = self.manifest.get("contributors", [])
         log.debug(f"manifest.contributors: {contributors}")
         if not isinstance(contributors, list):
             log.error(
