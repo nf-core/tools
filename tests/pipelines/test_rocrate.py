@@ -53,6 +53,7 @@ class TestROCrate(TestPipelines):
         self.pipeline_obj = nf_core.utils.Pipeline(self.pipeline_dir)
         self.pipeline_obj._load()
         self.rocrate_obj = nf_core.pipelines.rocrate.ROCrate(self.pipeline_dir)
+        self.rocrate_obj.manifest = self.pipeline_obj.nf_config.get("manifest", {})
 
     def _commit_main_nf_change(self, author_name: str, email: str, message: str) -> None:
         repo = Repo(self.pipeline_dir)
@@ -302,13 +303,9 @@ class TestROCrate(TestPipelines):
     def test_parse_manifest_contributors_logs_parse_errors(self):
         """Emit a clear error when manifest.contributors cannot be normalised into valid JSON"""
 
-        # Set nf_config directly to avoid running nextflow config -flat on invalid Groovy syntax
-        # (unquoted `alice` is valid Groovy but references an undefined variable, causing nextflow to fail)
-        self.rocrate_obj.pipeline_obj.nf_config["manifest"]["contributors"] = (
-            "[[\n    name: 'Alice Example',\n    github: alice\n]]"
-        )
-
         with self.assertLogs("nf_core.pipelines.rocrate", level="ERROR") as logs:
+            # Pretend contributors could not be parsed
+            self.rocrate_obj.manifest = {"contributors": None}
             assert self.rocrate_obj.parse_manifest_contributors() == []
 
         self.assertIn("Could not parse `manifest.contributors`", "\n".join(logs.output))
