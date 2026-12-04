@@ -17,11 +17,11 @@ import nf_core.pipelines.create.create
 import nf_core.pipelines.download
 import nf_core.pipelines.list
 import nf_core.utils
+from nf_core.nextflow import NF_INSPECT_MIN_NF_VERSION, NextflowRun, check_nextflow_version, version
 from nf_core.pipelines.download import DownloadWorkflow
 from nf_core.pipelines.download.utils import DownloadError
 from nf_core.pipelines.download.workflow_repo import WorkflowRepo
 from nf_core.synced_repo import SyncedRepo
-from nf_core.utils import NF_INSPECT_MIN_NF_VERSION, CommandError, check_nextflow_version, get_nf_version
 
 from ...utils import TEST_DATA_DIR, with_temporary_folder
 
@@ -30,7 +30,7 @@ NF_STRICT_SYNTAX_VERSION = (26, 4, 0, False)
 
 class DownloadTest(unittest.TestCase):
     def setUp(self):
-        nf_ver = get_nf_version()
+        nf_ver = version()
         self.nf_strict_syntax = nf_ver is not None and nf_ver >= NF_STRICT_SYNTAX_VERSION
 
     def _strict_syntax_ctx(self, match: str = "nextflow inspect"):
@@ -352,7 +352,7 @@ class DownloadTest(unittest.TestCase):
                 f"Containers that should've been found: {ref_container_strs}"
             )
 
-    @mock.patch("nf_core.pipelines.download.download.run_cmd")
+    @mock.patch("nf_core.nextflow._run")
     @mock.patch("nf_core.pipelines.list.Workflows.get_remote_workflows")
     def test_find_container_images_retries_with_outdir_on_missing_param_error(
         self, mock_get_remote_workflows, mock_run_cmd
@@ -364,21 +364,19 @@ class DownloadTest(unittest.TestCase):
         ).encode()
         has_retried = False
 
-        def _run_cmd_side_effect(_executable, cmd_params):
+        def _run_cmd_side_effect(args, *, command):
             nonlocal has_retried
             if not has_retried:
                 has_retried = True
                 nf_output = (
                     b"The following invalid input values have been detected:\n * Missing required parameter: --outdir\n"
                 )
-                raise CommandError("nextflow inspect", 1, stdout=nf_output, stderr=b"ERROR ~ Validation failed")
+                return NextflowRun(command, 1, nf_output, b"ERROR ~ Validation failed")
 
-            assert "-params-file" in cmd_params
-            params_file_match = re.search(r'-params-file\s+"([^"]+)"', cmd_params)
-            assert params_file_match is not None
-            assert Path(params_file_match.group(1)).read_text() == 'outdir: "nf-core-tools-inspect"\n'
-            assert "--outdir" not in cmd_params
-            return (inspect_payload, b"")
+            params_file = Path(args[args.index("-params-file") + 1])
+            assert params_file.read_text() == 'outdir: "nf-core-tools-inspect"\n'
+            assert "--outdir" not in args
+            return NextflowRun(command, 0, inspect_payload, b"")
 
         mock_run_cmd.side_effect = _run_cmd_side_effect
 
@@ -388,7 +386,7 @@ class DownloadTest(unittest.TestCase):
         assert set(download_obj.containers) == {"quay.io/nf-core/test:1.0"}
         mock_get_remote_workflows.assert_called_once()
 
-    @mock.patch("nf_core.pipelines.download.download.run_cmd")
+    @mock.patch("nf_core.nextflow._run")
     @mock.patch("nf_core.pipelines.list.Workflows.get_remote_workflows")
     def test_find_container_images_raises_on_unexpected_runtime_error(self, mock_get_remote_workflows, mock_run_cmd):
         download_obj = DownloadWorkflow(container_system="docker")
@@ -400,11 +398,11 @@ class DownloadTest(unittest.TestCase):
         assert mock_run_cmd.call_count == 1
         mock_get_remote_workflows.assert_called_once()
 
-    @mock.patch("nf_core.pipelines.download.download.run_cmd")
+    @mock.patch("nf_core.nextflow._run")
     @mock.patch("nf_core.pipelines.list.Workflows.get_remote_workflows")
     def test_find_container_images_raises_on_invalid_json(self, mock_get_remote_workflows, mock_run_cmd):
         download_obj = DownloadWorkflow(container_system="docker")
-        mock_run_cmd.return_value = (b"[PIPELINE] not json at all", b"")
+        mock_run_cmd.return_value = NextflowRun("nextflow inspect", 0, b"[PIPELINE] not json at all", b"")
 
         with pytest.raises(DownloadError, match="Failed to parse output of `nextflow inspect`"):
             download_obj.find_container_images(Path("workflow"), "dummy-revision")
@@ -412,7 +410,7 @@ class DownloadTest(unittest.TestCase):
         assert mock_run_cmd.call_count == 1
         mock_get_remote_workflows.assert_called_once()
 
-    @mock.patch("nf_core.pipelines.download.download.run_cmd")
+    @mock.patch("nf_core.nextflow._run")
     @mock.patch("nf_core.pipelines.list.Workflows.get_remote_workflows")
     def test_find_container_images_raises_on_strict_syntax_error(self, mock_get_remote_workflows, mock_run_cmd):
         """Nextflow >= 26.04 rejects old if/else container directives; tool should give actionable guidance."""
@@ -427,7 +425,7 @@ class DownloadTest(unittest.TestCase):
             with self.subTest(layout):
                 mock_run_cmd.reset_mock()
                 mock_get_remote_workflows.reset_mock()
-                mock_run_cmd.side_effect = CommandError("nextflow inspect", 1, **streams)
+                mock_run_cmd.return_value = NextflowRun("nextflow inspect", 1, **streams)
                 download_obj = DownloadWorkflow(container_system="docker")
 
                 with pytest.raises(DownloadError, match="downgrade to Nextflow"):

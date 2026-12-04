@@ -18,13 +18,14 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
 from enum import Enum
-from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from rich.console import Console
 
 import nf_core
+from nf_core import nextflow
+from nf_core.errors import CommandError
 
 if TYPE_CHECKING:
     from nf_core.pipelines.schema import PipelineSchema
@@ -382,77 +383,6 @@ def is_pipeline_directory(wf_path):
             raise UserWarning(warning)
 
 
-# This is the minimal version of Nextflow required to fetch containers with `nextflow inspect`
-NF_INSPECT_MIN_NF_VERSION = (25, 4, 4, False)
-
-# This is the maximal version of nf-core/tools that does not require `nextflow inspect` for downloads
-NFCORE_VER_LAST_WITHOUT_NF_INSPECT = (3, 3, 2)
-
-
-# Pretty print a Nextflow version tuple
-def pretty_nf_version(version: tuple[int, int, int, bool]) -> str:
-    return f"{version[0]}.{version[1]:02}.{version[2]}" + ("-edge" if version[3] else "")
-
-
-@lru_cache(maxsize=1)
-def get_nf_version() -> tuple[int, int, int, bool] | None:
-    """Get the version of Nextflow installed on the system. Cached for the lifetime of the process."""
-    import subprocess
-
-    try:
-        cmd_out = run_cmd("nextflow", "-v")
-        if cmd_out is None:
-            raise RuntimeError("Failed to run Nextflow version check.")
-        out, _ = cmd_out
-        out_str = str(out, encoding="utf-8")  # Ensure we have a string
-
-        version_str = out_str.strip().split()[-1]
-
-        # Check if we are using an edge release
-        is_edge = False
-        edge_split = version_str.split("-")
-        if len(edge_split) > 1:
-            is_edge = True
-            version_str = edge_split[0]
-
-        split_version_str = version_str.split(".")
-        parsed_version_tuple = (
-            int(split_version_str[0]),
-            int(split_version_str[1]),
-            int(split_version_str[2]),
-            is_edge,
-        )
-        return parsed_version_tuple
-    except (subprocess.CalledProcessError, IndexError, ValueError) as e:
-        log.warning(f"Error getting Nextflow version: {e}")
-        return None
-
-
-# Check that the Nextflow version >= the minimal version required
-# This is used to ensure that we can run `nextflow inspect`
-def check_nextflow_version(minimal_nf_version: tuple[int, int, int, bool], silent=False) -> bool:
-    """Check the version of Nextflow installed on the system.
-
-    Args:
-        minimal_nf_version (tuple[int, int, int, bool]): The minimal version of Nextflow required.
-        silent (bool): Whether to log the version or not.
-    Returns:
-        bool: True if the installed version is greater than or equal to `minimal_nf_version`
-    """
-    nf_version = get_nf_version()
-    if nf_version is None:
-        return False
-
-    parsed_version_str = pretty_nf_version(nf_version)
-
-    if silent:
-        log.debug(f"Detected Nextflow version {parsed_version_str}")
-    else:
-        log.info(f"Detected Nextflow version {parsed_version_str}")
-
-    return nf_version >= minimal_nf_version
-
-
 def read_module_name(main_nf: Path) -> str | None:
     """Return the process name declared in a Nextflow ``main.nf`` file, or ``None``."""
     nf_process_name_regex = re.compile(r"^\s*process\s+(\w+)\s*\{", re.MULTILINE)
@@ -464,7 +394,7 @@ def read_module_name(main_nf: Path) -> str | None:
 
 
 def fetch_wf_config(wf_path: Path, cache_config: bool = True) -> dict:
-    """Uses Nextflow to retrieve the the configuration variables
+    """Uses Nextflow to retrieve the configuration variables
     from a Nextflow workflow.
 
     Args:
@@ -525,15 +455,16 @@ def fetch_wf_config(wf_path: Path, cache_config: bool = True) -> dict:
 
     # Call `nextflow config`
     try:
-        result = run_cmd("nextflow", f"config -o json {wf_path}")
+        result = nextflow.config(wf_path)
+    except nextflow.NextflowLaunchError:
+        result = None
     except RuntimeError as e:
         raise UserWarning(
             f"Could not parse Nextflow config for '{wf_path}'. Possibly because of a Nextflow version mismatch?\n{e}"
         ) from e
     if result is not None:
-        nfconfig_raw, _ = result
         try:
-            parsed = parse_nextflow_json(nfconfig_raw.decode("utf-8"))
+            parsed = result.json()
             config.update(parsed)
             for k in parsed:
                 log.debug(f"Config section: {k}")
@@ -567,38 +498,6 @@ def fetch_wf_config(wf_path: Path, cache_config: bool = True) -> dict:
             json.dump(config, fh, indent=4)
 
     return config
-
-
-def parse_nextflow_json(text: str) -> Any:
-    """Parse the JSON output of a Nextflow command, ignoring status lines printed around it.
-
-    Nextflow can print status lines to stdout next to the JSON, e.g. `[PIPELINE] ...`
-    or, before 26.05, the Seqera Platform monitoring URL.
-
-    Raises:
-        json.JSONDecodeError: If the text contains no valid JSON object.
-    """
-    json_start = text.find("{")
-    if json_start == -1:
-        return json.loads(text)
-    parsed, _ = json.JSONDecoder().raw_decode(text, json_start)
-    return parsed
-
-
-class CommandError(RuntimeError):
-    """Raised by `run_cmd` when a command exits with a non-zero code.
-
-    Keeps the captured streams, so callers can inspect the command's output instead of parsing the error message.
-    `output` holds both streams decoded, since Nextflow prints error details to stdout and only a summary to stderr.
-    """
-
-    def __init__(self, cmd: str, returncode: int, stdout: bytes, stderr: bytes):
-        self.returncode = returncode
-        self.stdout = stdout
-        self.stderr = stderr
-        decoded = (stream.decode("utf-8", errors="replace").strip() for stream in (stdout, stderr))
-        self.output = "\n".join(text for text in decoded if text)
-        super().__init__(f"Command '{cmd}' failed with exit code {returncode}\n{self.output}")
 
 
 def run_cmd(executable: str, cmd: str) -> tuple[bytes, bytes] | None:
