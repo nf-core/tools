@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import sys
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
@@ -12,6 +13,7 @@ import rich.table
 from click.shell_completion import CompletionItem
 
 import nf_core.utils
+from nf_core import nextflow
 
 log = logging.getLogger(__name__)
 
@@ -131,11 +133,13 @@ def get_local_wf(workflow: str | Path, revision=None) -> Path | None:
 
     # Wasn't local, fetch it
     log.info(f"Downloading workflow: {workflow} ({revision})")
-    pull_cmd = f"pull {workflow}"
+    pull_cmd = ["pull", str(workflow)]
     if revision is not None:
-        pull_cmd += f" -r {revision}"
+        pull_cmd.extend(["-r", str(revision)])
     try:
-        nf_core.utils.run_cmd("nextflow", pull_cmd)
+        nextflow.run(pull_cmd)
+    except nextflow.NextflowLaunchError:
+        pass
     except RuntimeError as e:
         log.warning(f"Could not pull workflow '{workflow}': {e}")
         return None
@@ -200,9 +204,8 @@ class Workflows:
         # Fetch details about local cached pipelines with `nextflow list`
         else:
             log.debug("Getting list of local nextflow workflows")
-            result = nf_core.utils.run_cmd("nextflow", "list")
-            if result is not None:
-                nflist_raw, _ = result
+            with suppress(nextflow.NextflowLaunchError):
+                nflist_raw = nextflow.run(["list"]).stdout
                 for wf_name in nflist_raw.splitlines():
                     if not str(wf_name).startswith("nf-core/"):
                         self.local_unmatched.append(wf_name)
@@ -409,9 +412,8 @@ class LocalWorkflow:
 
             # Use `nextflow info` to get more details about the workflow
             else:
-                result = nf_core.utils.run_cmd("nextflow", f"info -d {self.full_name}")
-                if result is not None:
-                    nfinfo_raw, _ = result
+                with suppress(nextflow.NextflowLaunchError):
+                    nfinfo_raw = nextflow.run(["info", "-d", self.full_name]).stdout
                     re_patterns = {"repository": r"repository\s*: (.*)", "local_path": r"local path\s*: (.*)"}
                     for key, pattern in re_patterns.items():
                         m = re.search(pattern, str(nfinfo_raw))

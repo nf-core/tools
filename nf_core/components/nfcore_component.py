@@ -8,13 +8,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from nf_core.utils import (
-    NF_INSPECT_MIN_NF_VERSION,
-    check_nextflow_version,
-    parse_nextflow_json,
-    run_cmd,
-    set_wd_tempdir,
-)
+from nf_core import nextflow
+from nf_core.utils import set_wd_tempdir
 
 log = logging.getLogger(__name__)
 
@@ -467,7 +462,7 @@ class NFCoreComponent:
         if self.component_type != "modules":
             return None
 
-        if not check_nextflow_version(NF_INSPECT_MIN_NF_VERSION, silent=True):
+        if not nextflow.check_nextflow_version(nextflow.NF_INSPECT_MIN_NF_VERSION, silent=True):
             log.debug("Nextflow version too old to resolve containers with `nextflow inspect`")
             return None
 
@@ -479,29 +474,22 @@ class NFCoreComponent:
             Path("nextflow.config").write_text(
                 "profiles {\n    docker { docker.enabled = true }\n    singularity { singularity.enabled = true }\n}\n"
             )
-            executable = "nextflow"
-            profile_param = f"-profile {profile} " if profile else ""
-            cmd_params = f"inspect {profile_param}-format json {main_nf_abs}"
             try:
-                cmd_out = run_cmd(executable, cmd_params)
+                result = nextflow.inspect(main_nf_abs, profile)
             except RuntimeError:
-                cmd_out = None
-            if cmd_out is None:
                 log.debug("Failed to run `nextflow inspect`")
                 return None
-            out, _ = cmd_out
-            out_str = out.decode()
             try:
-                out_json = parse_nextflow_json(out_str)
+                out_json = result.json()
             except json.JSONDecodeError:
                 log.debug("Failed to parse JSON from nextflow inspect output")
-                log.debug(f"Output of nextflow inspect: {out_str}")
+                log.debug(f"Output of nextflow inspect: {result.stdout.decode()}")
                 return None
             container = (out_json.get("processes") or [{}])[0].get("container", None)
             if container is None:
                 log.debug(
                     f"Container for {self.component_name} could not be extracted from the output of nextflow inspect"
                 )
-                log.debug(f"Output of nextflow inspect: {out_str}")
+                log.debug(f"Output of nextflow inspect: {result.stdout.decode()}")
 
             return container

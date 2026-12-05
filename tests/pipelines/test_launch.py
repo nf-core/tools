@@ -341,6 +341,22 @@ class TestLaunch(TestPipelines):
         assert self.launcher.nextflow_cmd == f'nextflow run {self.pipeline_dir.resolve()} --input "custom_input"'
 
 
+def test_confirmed_launch_inherits_output_and_ignores_child_status(tmp_path, monkeypatch, capfd):
+    executable = tmp_path / "nextflow"
+    executable.write_text('#!/bin/sh\nprintf "%s\\n" "$4"\necho diagnostic >&2\nexit 3\n')
+    executable.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    with mock.patch("nf_core.pipelines.list.Workflows.get_remote_workflows"):
+        launcher = nf_core.pipelines.launch.Launch("pipeline")
+    launcher.nextflow_cmd = 'nextflow run pipeline -params-file "test params.json"'
+
+    with mock.patch("nf_core.pipelines.launch.Confirm.ask", return_value=True):
+        assert launcher.launch_workflow() is None
+
+    assert capfd.readouterr() == ("test params.json\n", "diagnostic\n")
+
+
 def test_launch_params_out_option_is_path():
     """The --params-out CLI option converts its value to a Path, so params_out never
     reaches Launch as a str that would crash params_out.exists() (#4299)."""

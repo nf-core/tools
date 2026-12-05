@@ -21,21 +21,21 @@ import nf_core
 import nf_core.pipelines.list
 import nf_core.utils
 from nf_core.github_api import gh_api
+from nf_core.nextflow import (
+    NF_INSPECT_MIN_NF_VERSION,
+    NFCORE_VER_LAST_WITHOUT_NF_INSPECT,
+    NextflowError,
+    NextflowLaunchError,
+    check_nextflow_version,
+    inspect,
+    pretty_nf_version,
+)
 from nf_core.pipelines.download.container_fetcher import ContainerFetcher
 from nf_core.pipelines.download.docker import DockerFetcher
 from nf_core.pipelines.download.singularity import SINGULARITY_CACHE_DIR_ENV_VAR, SingularityFetcher
 from nf_core.pipelines.download.utils import DownloadError
 from nf_core.pipelines.download.workflow_repo import WorkflowRepo
-from nf_core.utils import (
-    NF_INSPECT_MIN_NF_VERSION,
-    NFCORE_VER_LAST_WITHOUT_NF_INSPECT,
-    CommandError,
-    check_nextflow_version,
-    parse_nextflow_json,
-    pretty_nf_version,
-    run_cmd,
-    set_wd_tempdir,
-)
+from nf_core.utils import set_wd_tempdir
 
 log = logging.getLogger(__name__)
 stderr = rich.console.Console(
@@ -684,24 +684,20 @@ class DownloadWorkflow:
         profile_str = f"{self.container_system}"
         if with_test_containers:
             profile_str += ",test,test_full"
-        profile = f"-profile {profile_str}" if self.container_system else ""
+        profile = profile_str if self.container_system else None
 
         working_dir = Path().absolute()
 
         def run_nextflow_inspect(params_file: Path | None = None) -> dict[str, Any]:
             with set_wd_tempdir(working_dir):
-                executable = "nextflow"
-                params_file_arg = f' -params-file "{params_file}"' if params_file else ""
-                cmd_params = (
-                    f"inspect -format json {profile}{params_file_arg} {working_dir / workflow_directory / entrypoint}"
-                )
-                cmd_out = run_cmd(executable, cmd_params)
-                if cmd_out is None:
-                    raise DownloadError("Failed to run `nextflow inspect`. Please check your Nextflow installation.")
-
-                out, _ = cmd_out
                 try:
-                    return parse_nextflow_json(out.decode("utf-8"))
+                    result = inspect(working_dir / workflow_directory / entrypoint, profile, params_file)
+                except NextflowLaunchError as e:
+                    raise DownloadError(
+                        "Failed to run `nextflow inspect`. Please check your Nextflow installation."
+                    ) from e
+                try:
+                    return result.json()
                 except json.JSONDecodeError as e:
                     raise DownloadError(f"Failed to parse output of `nextflow inspect` as JSON: {e}") from e
 
@@ -709,7 +705,7 @@ class DownloadWorkflow:
             out_json = run_nextflow_inspect()
         except RuntimeError as e:
             # Only a failed command carries Nextflow output worth checking for known problems
-            nf_error = e.output if isinstance(e, CommandError) else ""
+            nf_error = e.output if isinstance(e, NextflowError) else ""
 
             # Nextflow >= 26.04 enforces strict process directive syntax and rejects old-style
             # if/else container blocks with "Invalid process directive". Users need an older NF.

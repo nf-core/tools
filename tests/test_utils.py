@@ -1,6 +1,5 @@
 """Tests covering for utility functions."""
 
-import json
 import os
 import sys
 from pathlib import Path
@@ -10,6 +9,7 @@ import git
 import pytest
 import requests
 
+import nf_core.nextflow
 import nf_core.pipelines.list
 import nf_core.utils
 
@@ -243,23 +243,12 @@ class TestUtils(TestPipelines):
         assert err.output == "details\nsummary"
         assert err.output in str(err)
 
-    def test_parse_nextflow_json_ignores_status_lines(self):
-        """Status lines that Nextflow prints around its JSON output on stdout are skipped."""
-        outputs = {
-            "plain": '{"processes": []}',
-            "status lines": '[PIPELINE] main.nf | profile=standard\n[WORKDIR] /work\n{"processes": []}\n[SUCCESS] done',
-            "nextflow < 26.05": 'Monitor the execution with Seqera Platform using this URL: https://x\n{"processes": []}',
-        }
-        for name, text in outputs.items():
-            with self.subTest(name):
-                assert nf_core.utils.parse_nextflow_json(text) == {"processes": []}
-        with pytest.raises(json.JSONDecodeError):
-            nf_core.utils.parse_nextflow_json("ERROR ~ no json here")
-
-    @mock.patch("nf_core.utils.run_cmd")
-    def test_fetch_wf_config(self, mock_run_cmd):
+    @mock.patch("nf_core.nextflow.config")
+    def test_fetch_wf_config(self, mock_config):
         """Test the fetch_wf_config() regular expression to read config params."""
-        mock_run_cmd.return_value = (b'{"params": {"param2": "foo"}}', b"mock")
+        mock_config.return_value = nf_core.nextflow.NextflowRun(
+            "nextflow config", 0, b'{"params": {"param2": "foo"}}', b"mock"
+        )
         config = nf_core.utils.fetch_wf_config(Path(), False)
         assert "params" in config
         assert config["params"].get("param2") == "foo"

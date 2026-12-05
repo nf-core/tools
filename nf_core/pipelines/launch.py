@@ -5,7 +5,6 @@ import json
 import logging
 import os
 import re
-import subprocess
 import webbrowser
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from rich.prompt import Confirm
 
 import nf_core.pipelines.schema
 import nf_core.utils
+from nf_core import nextflow
 from nf_core.pipelines.lint_utils import dump_json_with_prettier
 
 log = logging.getLogger(__name__)
@@ -755,4 +755,4 @@ class Launch:
 
         if Confirm.ask("Do you want to run this command now? ", default=True):
             log.info("Launching workflow! :rocket:")
-            subprocess.call(self.nextflow_cmd, shell=True)
+            nextflow.run_interactive(self.nextflow_cmd)
