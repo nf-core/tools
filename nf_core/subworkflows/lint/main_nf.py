@@ -6,6 +6,7 @@ import logging
 import re
 
 from nf_core.components.nfcore_component import NFCoreComponent
+from nf_core.components.subworkflow_versions import truncated_subworkflow_versions
 
 log = logging.getLogger(__name__)
 
@@ -114,6 +115,15 @@ def main_nf(_, subworkflow: NFCoreComponent) -> tuple[list[str], list[str]]:
 
     # Check the main definition
     check_main_section(subworkflow, main_lines, included_components)
+    for name in truncated_subworkflow_versions("".join(lines), in_subworkflow=True):
+        subworkflow.warned.append(
+            (
+                "main_nf",
+                "main_nf_subworkflow_versions_first",
+                f"Included subworkflow '{name}' may emit multiple versions; use its full versions channel.",
+                subworkflow.main_nf,
+            )
+        )
 
     return inputs, outputs
 

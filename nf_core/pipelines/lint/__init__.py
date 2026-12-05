@@ -55,6 +55,7 @@ from .rocrate_readme_sync import rocrate_readme_sync
 from .schema_description import schema_description
 from .schema_lint import schema_lint
 from .schema_params import schema_params
+from .subworkflow_versions import subworkflow_versions
 from .system_exit import system_exit
 from .template_strings import template_strings
 from .version_consistency import version_consistency
@@ -107,6 +108,7 @@ class PipelineLint(nf_core.utils.Pipeline):
     schema_description = schema_description
     schema_lint = schema_lint
     schema_params = schema_params
+    subworkflow_versions = subworkflow_versions
     system_exit = system_exit
     rocrate_readme_sync = rocrate_readme_sync
 
@@ -157,6 +159,7 @@ class PipelineLint(nf_core.utils.Pipeline):
             "template_strings",
             "schema_lint",
             "schema_params",
+            "subworkflow_versions",
             "system_exit",
             "schema_description",
             "actions_schema_validation",
