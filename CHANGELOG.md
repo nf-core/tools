@@ -14,6 +14,7 @@
 - make docker builds faster ([#4614](https://github.com/nf-core/tools/pull/4614))
 - don't run `nextflow config` when loading the `.nf-core.yml` of a non-pipeline repository ([#4632](https://github.com/nf-core/tools/pull/4632))
 - add open source support section to readme ([#4656](https://github.com/nf-core/tools/pull/4656))
+- Fix `nf-core pipelines bump-version` also changing other `nextflow.config` settings ending in `version` (e.g. `params.database_version`) when they equal the pipeline version. ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
 
 ### Linting
 
