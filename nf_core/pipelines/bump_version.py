@@ -43,7 +43,7 @@ def bump_pipeline_version(pipeline_obj: Pipeline, new_version: str) -> None:
         pipeline_obj,
         [
             (
-                rf"(version\s*=\s*['\"]){re.escape(current_version)}(['\"])",
+                rf"(?m)^([ \t]*(?:manifest[ \t]*\{{[ \t]*|manifest\.)?version[ \t]*=[ \t]*['\"]){re.escape(current_version)}(['\"])",
                 rf"\g<1>{new_version}\g<2>",
             )
         ],
