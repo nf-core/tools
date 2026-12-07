@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from nf_core.components.lint import LintExceptionError
+from nf_core.components.lint.test_setup_decompress import check_test_setup_decompress
 from nf_core.components.nfcore_component import NFCoreComponent
 
 log = logging.getLogger(__name__)
@@ -69,6 +70,17 @@ def module_tests(_, module: NFCoreComponent, allow_missing: bool = False):
     Stub blocks with gzip output files must use the proper syntax. Stub files
     ending in ``.gz`` must use ``echo "" | gzip > file.gz``. Simply touching or
     creating empty ``.gz`` files will break nf-test's gzip parser.
+
+    test_setup_decompress
+    ^^^^^^^^^^^^^^^^^^^^^
+
+    ``main.nf.test`` should decompress test data with nft-utils ``extract()``
+    in ``setup``, not by running ``UNTAR``, ``UNZIP``, ``GUNZIP``, or
+    ``XZ_DECOMPRESS``. A warning is issued for ``run("PROCESS")`` and
+    ``run ("PROCESS")`` when that run reads ``params.modules_testdata_base_path``
+    or a URL. The decompress modules' own tests are skipped, as are runs that
+    decompress another setup process's output. This is a warning so it can be
+    enabled while the nf-core/modules migration is still landing.
 
     """
     if module.nftest_testdir is None:
@@ -264,6 +276,9 @@ def module_tests(_, module: NFCoreComponent, allow_missing: bool = False):
                     )
             # Check that stub blocks with gzip files use proper syntax
             _check_stub_gzip_syntax(module)
+
+            # Warn when setup decompresses test data with UNTAR/UNZIP/GUNZIP/XZ_DECOMPRESS
+            check_test_setup_decompress(module, "module_tests")
 
             # Verify that tags are correct.
             main_nf_tags = module._get_main_nf_tags(module.main_nf_test)

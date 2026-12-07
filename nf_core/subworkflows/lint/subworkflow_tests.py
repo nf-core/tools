@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from nf_core.components.lint import LintExceptionError
+from nf_core.components.lint.test_setup_decompress import check_test_setup_decompress
 from nf_core.components.nfcore_component import NFCoreComponent
 
 log = logging.getLogger(__name__)
@@ -64,6 +65,17 @@ def subworkflow_tests(_, subworkflow: NFCoreComponent, allow_missing: bool = Fal
 
     The legacy pytest directory
     ``tests/subworkflows/<component_name>/`` must not exist.
+
+    test_setup_decompress
+    ^^^^^^^^^^^^^^^^^^^^^
+
+    ``main.nf.test`` should decompress test data with nft-utils ``extract()``
+    in ``setup``, not by running ``UNTAR``, ``UNZIP``, ``GUNZIP``, or
+    ``XZ_DECOMPRESS``. A warning is issued for ``run("PROCESS")`` and
+    ``run ("PROCESS")`` when that run reads ``params.modules_testdata_base_path``
+    or a URL. The decompress modules' own tests are skipped, as are runs that
+    decompress another setup process's output. This is a warning so it can be
+    enabled while the nf-core/modules migration is still landing.
 
     """
     if subworkflow.nftest_testdir is None:
@@ -259,6 +271,9 @@ def subworkflow_tests(_, subworkflow: NFCoreComponent, allow_missing: bool = Fal
                             snap_file,
                         )
                     )
+            # Warn when setup decompresses test data with UNTAR/UNZIP/GUNZIP/XZ_DECOMPRESS
+            check_test_setup_decompress(subworkflow, "subworkflow_tests")
+
             # Verify that tags are correct.
             main_nf_tags = subworkflow._get_main_nf_tags(subworkflow.main_nf_test)
             not_alphabet = re.compile(r"[^a-zA-Z]")
