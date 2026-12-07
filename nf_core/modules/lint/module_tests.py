@@ -79,8 +79,7 @@ def module_tests(_, module: NFCoreComponent, allow_missing: bool = False):
     ``XZ_DECOMPRESS``. A warning is issued for ``run("PROCESS")`` and
     ``run ("PROCESS")`` when that run reads ``params.modules_testdata_base_path``
     or a URL. The decompress modules' own tests are skipped, as are runs that
-    decompress another setup process's output. This is a warning so it can be
-    enabled while the nf-core/modules migration is still landing.
+    decompress another setup process's output.
 
     """
     if module.nftest_testdir is None:

@@ -295,3 +295,113 @@ def test_subworkflow_lint_warns_on_gunzip_testdata(tmp_path: Path):
         ("subworkflow_tests", _LINT_TEST, _message("GUNZIP"), component.main_nf_test)
     ]
     assert _results(component, "failed") == []
+
+
+def test_warns_when_out_is_only_mentioned_in_a_process_script_comment(tmp_path: Path):
+    """A // comment inside the process script that mentions .out does not hide test data."""
+    body = _wrap(
+        """\
+    setup {
+        run("UNTAR") {
+            script "../../../untar/main.nf"
+            process {
+                \"\"\"
+                // previously input[0] = ARIA2.out.downloaded_file
+                input[0] = file(params.modules_testdata_base_path + 'generic/tar/hello.tar.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+    }
+"""
+    )
+    component = _make_component(tmp_path, "fastqc", body)
+    _lint(component)
+
+    assert _results(component, "warned") == [("module_tests", _LINT_TEST, _message("UNTAR"), component.main_nf_test)]
+    assert _results(component, "failed") == []
+
+
+def test_ignores_commented_testdata_line_when_input_is_process_output(tmp_path: Path):
+    """A commented-out modules_testdata_base_path line does not warn when the input is ARIA2.out.x."""
+    body = _wrap(
+        """\
+    setup {
+        run("GUNZIP") {
+            script "../../../gunzip/main.nf"
+            process {
+                \"\"\"
+                // input[0] = file(params.modules_testdata_base_path + 'generic/gz/hello.gz', checkIfExists: true)
+                input[0] = ARIA2.out.x
+                \"\"\"
+            }
+        }
+    }
+"""
+    )
+    component = _make_component(tmp_path, "fastqc", body)
+    _lint(component)
+
+    assert _results(component, "warned") == []
+    assert _results(component, "failed") == []
+
+
+def test_warns_for_run_with_alias(tmp_path: Path):
+    """run("GUNZIP", alias: ...) of test data is still a warning."""
+    body = _wrap(
+        """\
+    setup {
+        run("GUNZIP", alias: "GUNZIP_REF") {
+            script "../../../gunzip/main.nf"
+            process {
+                \"\"\"
+                input[0] = file(params.modules_testdata_base_path + 'genomics/homo_sapiens/genome/genome.fa.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+    }
+"""
+    )
+    component = _make_component(tmp_path, "fastqc", body)
+    _lint(component)
+
+    assert _results(component, "warned") == [("module_tests", _LINT_TEST, _message("GUNZIP"), component.main_nf_test)]
+
+
+def test_warns_once_per_decompress_process(tmp_path: Path):
+    """Each decompress process is reported once when setup runs it more than once."""
+    body = _wrap(
+        """\
+    setup {
+        run("UNTAR") {
+            script "../../../untar/main.nf"
+            process {
+                \"\"\"
+                input[0] = file(params.modules_testdata_base_path + 'generic/tar/one.tar.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+        run("GUNZIP") {
+            script "../../../gunzip/main.nf"
+            process {
+                \"\"\"
+                input[0] = file(params.modules_testdata_base_path + 'genomics/homo_sapiens/genome/genome.fa.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+        run("UNTAR") {
+            script "../../../untar/main.nf"
+            process {
+                \"\"\"
+                input[0] = file(params.modules_testdata_base_path + 'generic/tar/two.tar.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+    }
+"""
+    )
+    component = _make_component(tmp_path, "fastqc", body)
+    _lint(component)
+
+    warned = _results(component, "warned")
+    assert [item[2] for item in warned] == [_message("UNTAR"), _message("GUNZIP")]
+    assert _results(component, "failed") == []

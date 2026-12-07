@@ -5,12 +5,10 @@ from pathlib import Path
 
 from nf_core.components.nfcore_component import NFCoreComponent
 
-# Warning, not a failure, until the nf-core/modules nft-utils extract() migration
-# pull requests have merged. Promote this to a failure after that.
 _LINT_TEST = "test_setup_decompress"
 _DECOMPRESS_PROCESSES = ("UNTAR", "UNZIP", "GUNZIP", "XZ_DECOMPRESS")
 _DECOMPRESS_MODULES = frozenset({"untar", "unzip", "gunzip", "xz/decompress"})
-_RUN_RE = re.compile(r"""run\s*\(\s*["'](UNTAR|UNZIP|GUNZIP|XZ_DECOMPRESS)["']""")
+_RUN_RE = re.compile(r"""\brun\s*\(\s*["'](UNTAR|UNZIP|GUNZIP|XZ_DECOMPRESS)["']""")
 _PROCESS_OUTPUT_RE = re.compile(r"\b[A-Z][A-Z0-9_]*\.out\b")
 _URL_RE = re.compile(r"\b(?:https?|ftp)://", re.IGNORECASE)
 _TESTDATA_PARAM = "params.modules_testdata_base_path"
@@ -60,8 +58,7 @@ def _passed(component: NFCoreComponent, parent_lint_test: str, test_file: Path, 
 
 
 def _is_decompress_module(component_name: str) -> bool:
-    name = component_name.strip("/").lower()
-    return name in _DECOMPRESS_MODULES or any(name.endswith(f"/{module}") for module in _DECOMPRESS_MODULES)
+    return component_name in _DECOMPRESS_MODULES
 
 
 def _processes_decompressing_test_data(content: str) -> list[str]:
@@ -81,6 +78,9 @@ def _processes_decompressing_test_data(content: str) -> list[str]:
 
 def _block_decompresses_test_data(block: str) -> bool:
     """True when the run reads test data and not another setup process's output."""
+    # _blank_comments leaves comments inside """ process scripts untouched.
+    block = re.sub(r"/\*.*?\*/", "", block, flags=re.DOTALL)
+    block = re.sub(r"(?<!:)//.*", "", block)
     if _PROCESS_OUTPUT_RE.search(block):
         return False
     return _TESTDATA_PARAM in block or _URL_RE.search(block) is not None
