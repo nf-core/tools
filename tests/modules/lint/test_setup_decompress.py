@@ -405,3 +405,50 @@ def test_warns_once_per_decompress_process(tmp_path: Path):
     warned = _results(component, "warned")
     assert [item[2] for item in warned] == [_message("UNTAR"), _message("GUNZIP")]
     assert _results(component, "failed") == []
+
+
+def test_warns_when_component_name_only_ends_with_a_decompress_module(tmp_path: Path):
+    """foo/untar only ends with the untar module name, so setup UNTAR of test data still warns."""
+    body = _wrap(
+        """\
+    setup {
+        run("UNTAR") {
+            script "../../../untar/main.nf"
+            process {
+                \"\"\"
+                input[0] = file(params.modules_testdata_base_path + 'generic/tar/hello.tar.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+    }
+"""
+    )
+    component = _make_component(tmp_path, "foo/untar", body)
+    _lint(component)
+
+    assert _results(component, "warned") == [("module_tests", _LINT_TEST, _message("UNTAR"), component.main_nf_test)]
+    assert _results(component, "failed") == []
+
+
+def test_ignores_dryrun_of_untar(tmp_path: Path):
+    """dryrun("UNTAR") is not run("UNTAR"), so it does not warn."""
+    body = _wrap(
+        """\
+    setup {
+        dryrun("UNTAR") {
+            script "../../../untar/main.nf"
+            process {
+                \"\"\"
+                input[0] = file(params.modules_testdata_base_path + 'generic/tar/hello.tar.gz', checkIfExists: true)
+                \"\"\"
+            }
+        }
+    }
+"""
+    )
+    component = _make_component(tmp_path, "fastqc", body)
+    _lint(component)
+
+    assert _results(component, "warned") == []
+    assert _results(component, "failed") == []
+    assert any(item[1] == _LINT_TEST for item in component.passed)
