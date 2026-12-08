@@ -3,13 +3,109 @@
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 import nf_core.pipelines.lint
 import nf_core.utils
+from nf_core.components.lint import ComponentLint
+from nf_core.pipelines.create.create import PipelineCreate
+from nf_core.utils import NFCoreTemplateConfig, NFCoreYamlLintConfig
 
 from ..test_pipelines import TestPipelines
 from ..utils import with_temporary_folder
+
+
+@pytest.mark.parametrize("release_mode", [False, True])
+@pytest.mark.parametrize("test_name", ["included_configs", "version_consistency"])
+@pytest.mark.parametrize("enabled", [False, True])
+def test_load_release_lint_config(tmp_path, caplog, release_mode, test_name, enabled):
+    """Release checks are valid configuration even when they are not active."""
+    (tmp_path / ".nf-core.yml").write_text(yaml.safe_dump({"lint": {test_name: enabled}}))
+    lint_obj = nf_core.pipelines.lint.PipelineLint(tmp_path, release_mode=release_mode)
+    active_tests = lint_obj.lint_tests.copy()
+
+    assert lint_obj._load_lint_config()
+    assert lint_obj.lint_tests == active_tests
+    assert (test_name in lint_obj.lint_tests) == release_mode
+    assert lint_obj.lint_config is not None
+    assert lint_obj.lint_config[test_name] is enabled
+    assert "unrecognised test name" not in caplog.text
+
+
+@pytest.mark.parametrize("release_mode", [False, True])
+@pytest.mark.parametrize("value", [False, None])
+def test_load_unknown_lint_config(tmp_path, caplog, release_mode, value):
+    """A real typo remains invalid alongside a recognised release check."""
+    (tmp_path / ".nf-core.yml").write_text(
+        yaml.safe_dump({"lint": {"included_configs": False, "included_config_typo": value}})
+    )
+    lint_obj = nf_core.pipelines.lint.PipelineLint(tmp_path, release_mode=release_mode)
+
+    assert not lint_obj._load_lint_config()
+    assert "Found unrecognised test name 'included_config_typo'" in caplog.text
+    assert "Found unrecognised test name 'included_configs'" not in caplog.text
+
+
+@pytest.mark.parametrize("release_mode", [False, True])
+@pytest.mark.parametrize("is_pipeline", [False, True])
+@pytest.mark.parametrize("component_type", ["module", "subworkflow"])
+def test_component_lint_config_is_not_changed(tmp_path, caplog, release_mode, is_pipeline, component_type):
+    """Pipeline validation must not change shared parsing or component selection."""
+    get_tests = getattr(ComponentLint, f"get_all_{component_type}_lint_tests")
+    component_tests = get_tests(is_pipeline=is_pipeline)
+    (tmp_path / ".nf-core.yml").write_text(yaml.safe_dump({"lint": dict.fromkeys(component_tests, False)}))
+    (tmp_path / "modules.json").write_text("{}\n")
+    lint_obj = nf_core.pipelines.lint.PipelineLint(tmp_path, release_mode=release_mode)
+    active_tests = lint_obj.lint_tests.copy()
+
+    assert lint_obj._load_lint_config()
+    assert lint_obj.lint_tests == active_tests
+    assert "unrecognised test name" not in caplog.text
+
+    # Component-only keys are not fields of the shared pipeline config model.
+    assert lint_obj.lint_config is not None
+    assert lint_obj.lint_config.model_dump(exclude_none=True) == {}
+    component = ComponentLint.__new__(ComponentLint)
+    component.directory = tmp_path
+    component.lint_tests = component_tests.copy()
+    component.set_up_pipeline_files()
+    assert component.lint_tests == component_tests
+
+
+@pytest.mark.parametrize("release_mode", [False, True])
+def test_generated_template_lint_keys_are_recognised(tmp_path, caplog, release_mode):
+    """Every feature's generated skip config must contain only known lint keys."""
+    template_path = Path(nf_core.__file__).parent / "pipelines" / "create" / "template_features.yml"
+    features = yaml.safe_load(template_path.read_text())
+    feature_names = {name for section in features.values() for name in section["features"]}
+    for feature in sorted(feature_names):
+        outdir = tmp_path / feature
+        outdir.mkdir()
+        (outdir / ".nf-core.yml").write_text(
+            yaml.safe_dump({"template": {"org": "custom", "skip_features": [feature]}})
+        )
+        creator = PipelineCreate.__new__(PipelineCreate)
+        creator.outdir = outdir
+        creator.config = NFCoreTemplateConfig(org="custom", skip_features=[feature])
+        creator.skip_areas = []
+        creator.template_features_yml = features
+        creator.fix_linting()
+
+        serialized_lint = yaml.safe_load((outdir / ".nf-core.yml").read_text())["lint"]
+        assert set(serialized_lint) <= NFCoreYamlLintConfig.model_fields.keys(), feature
+        lint_obj = nf_core.pipelines.lint.PipelineLint(outdir, release_mode=release_mode)
+        assert lint_obj._load_lint_config(), feature
+        if feature == "rocrate":
+            assert serialized_lint == {"files_unchanged": [".prettierignore"]}
+    assert "unrecognised test name" not in caplog.text
+
+
+@pytest.mark.parametrize("config", [None, {"template": {"org": "custom"}}, {"lint": None}, {"lint": {}}])
+def test_load_lint_config_without_checks(tmp_path, config):
+    if config is not None:
+        (tmp_path / ".nf-core.yml").write_text(yaml.safe_dump(config))
+    assert nf_core.pipelines.lint.PipelineLint(tmp_path)._load_lint_config()
 
 
 class TestLint(TestPipelines):
