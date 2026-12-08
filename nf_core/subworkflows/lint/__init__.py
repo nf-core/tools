@@ -8,6 +8,7 @@ nf-core subworkflows lint
 
 import logging
 import os
+import re
 
 import rich
 import ruamel.yaml
@@ -195,7 +196,9 @@ class SubworkflowLint(ComponentLint):
         # Only check the main script in case of a local subworkflow
         if local:
             self.main_nf(swf)
-            self.meta_yml(swf, allow_missing=True)
+            # The generated pipeline helper has no metadata file in the template.
+            if swf.meta_yml is not None or not re.fullmatch(r"utils_nfcore_[^/]+_pipeline", swf.component_name):
+                self.meta_yml(swf, allow_missing=True)
             self.subworkflow_todos(swf)
             self.passed += [LintResult(swf, *s) for s in swf.passed]
             warned = [LintResult(swf, *m) for m in (swf.warned + swf.failed)]
