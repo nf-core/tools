@@ -20,6 +20,7 @@
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
+- Warn in `modules lint` and `subworkflows lint` when `main.nf.test` runs `UNTAR`, `UNZIP`, `GUNZIP`, or `XZ_DECOMPRESS` to decompress test data; use nft-utils `extract()` in `setup` instead ([#4671](https://github.com/nf-core/tools/pull/4671))
 
 ### Modules
 
