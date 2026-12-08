@@ -289,6 +289,7 @@ class Pipeline:
         conda_config (dict): The parsed conda configuration file content (``environment.yml``).
         conda_package_info (dict): The conda package(s) information, based on the API requests to Anaconda cloud.
         nf_config (dict): The Nextflow pipeline configuration file content.
+        manifest (NextflowManifest): The ``manifest`` scope of ``nf_config``, with defaults for unset fields.
         git_sha (str): The git sha for the repo commit / current GitHub pull-request (`$GITHUB_PR_COMMIT`)
         minNextflowVersion (str): The minimum required Nextflow version to run the pipeline.
         wf_path (str): Path to the pipeline directory.
@@ -300,9 +301,12 @@ class Pipeline:
         """Initialise pipeline object"""
         import git
 
+        from nf_core.pydantic_models import NextflowManifest
+
         self.conda_config: dict = {}
         self.conda_package_info: dict = {}
         self.nf_config: dict = {}
+        self.manifest: NextflowManifest = NextflowManifest()
         self.git_sha: str | None = None
         self.minNextflowVersion: str | None = None
         self.wf_path = Path(wf_path).resolve()
@@ -350,12 +354,14 @@ class Pipeline:
 
         Once loaded, set a few convenience reference class attributes
         """
+        from nf_core.pydantic_models import NextflowManifest
+
         self.nf_config = fetch_wf_config(self.wf_path)
-        manifest = self.nf_config.get("manifest", {})
+        self.manifest = NextflowManifest.model_validate(self.nf_config.get("manifest", {}))
 
-        self.pipeline_prefix, self.pipeline_name = manifest.get("name", "/").split("/")
+        self.pipeline_prefix, _, self.pipeline_name = self.manifest.name.rpartition("/")
 
-        nextflow_version_match = re.search(r"(?P<version>[0-9\.]+(-edge)?)", manifest.get("nextflowVersion", "") or "")
+        nextflow_version_match = re.search(r"(?P<version>[0-9\.]+(-edge)?)", self.manifest.nextflow_version)
         if nextflow_version_match:
             self.minNextflowVersion = nextflow_version_match.group("version")
             return True
