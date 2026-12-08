@@ -270,15 +270,12 @@ def nextflow_config(self) -> dict[str, list[str]]:
     if nf_core_yaml_config and getattr(nf_core_yaml_config, "template", None):
         org_name = getattr(nf_core_yaml_config.template, "org", org_name) or org_name
 
-    manifest = self.nf_config.get("manifest", {})
-    for key, expected_prefix in [
-        ("name", f"{org_name}/"),
-        ("homePage", f"https://github.com/{org_name}/"),
+    for config_key, value, expected_prefix in [
+        ("manifest.name", self.manifest.name, f"{org_name}/"),
+        ("manifest.homePage", self.manifest.home_page, f"https://github.com/{org_name}/"),
     ]:
-        config_key = f"manifest.{key}"
         if config_key in ignore_configs:
             continue
-        value = manifest.get(key, "")
         if value.startswith(expected_prefix):
             passed.append(f"Config ``{config_key}`` began with ``{expected_prefix}``")
         else:
@@ -293,7 +290,7 @@ def nextflow_config(self) -> dict[str, list[str]]:
             failed.append(f"Config ``dag.file`` did not end with ``{default_dag_format}``")
 
     # Check that manifest.diagram points at a file that exists in the pipeline
-    diagram = manifest.get("diagram", "")
+    diagram = self.manifest.diagram
     if diagram and "manifest.diagram" not in ignore_configs:
         if re.match(r"^\w+://", diagram) or Path(diagram).is_absolute() or ".." in Path(diagram).parts:
             failed.append(f"Config ``manifest.diagram`` should be a relative path inside the pipeline: ``{diagram}``")
@@ -308,7 +305,7 @@ def nextflow_config(self) -> dict[str, list[str]]:
             failed.append(f"Config ``manifest.diagram`` file not found: ``{diagram}``")
 
     # Check that the minimum nextflowVersion is set properly
-    nextflow_version = manifest.get("nextflowVersion", "")
+    nextflow_version = self.manifest.nextflow_version
     if nextflow_version:
         if nextflow_version.lstrip("!").startswith(">="):
             passed.append("Config variable ``manifest.nextflowVersion`` started with >= or !>=")
@@ -318,7 +315,7 @@ def nextflow_config(self) -> dict[str, list[str]]:
             )
 
     # Check that the pipeline version contains ``dev``
-    manifest_version = self.nf_config.get("manifest", {}).get("version", "")
+    manifest_version = self.manifest.version
     if not self.release_mode and manifest_version:
         if manifest_version.endswith("dev"):
             passed.append(f"Config ``manifest.version`` ends in ``dev``: ``{manifest_version}``")

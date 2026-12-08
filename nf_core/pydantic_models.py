@@ -1,4 +1,4 @@
-"""Pydantic models for the `.nf-core.yml` configuration file.
+"""Pydantic models for the `.nf-core.yml` configuration file and the Nextflow manifest.
 
 Kept separate from nf_core.utils so that pydantic is only imported
 when the config file is actually parsed.
@@ -7,7 +7,7 @@ when the config file is actually parsed.
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_serializer, field_validator
 
 
 class NFCoreTemplateConfig(BaseModel):
@@ -206,3 +206,45 @@ class NFCoreYamlConfig(BaseModel):
             config.pop(field, None)
 
         return config
+
+
+class NextflowManifest(BaseModel):
+    """The `manifest` scope of a pipeline's Nextflow config, with defaults for unset fields"""
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    name: str = ""
+    version: str = ""
+    author: str = ""
+    description: str = ""
+    home_page: str = Field("", alias="homePage")
+    docs_url: str = Field("https://nf-co.re", alias="docsUrl")
+    organization: str = "nf-core"
+    nextflow_version: str = Field("", alias="nextflowVersion")
+    diagram: str = ""
+    default_branch: str = Field("", alias="defaultBranch")
+    main_script: str = Field("main.nf", alias="mainScript")
+    contributors: Any = None
+    """ Left untyped so callers can report malformed values themselves """
+
+    @field_validator(
+        "name",
+        "version",
+        "author",
+        "description",
+        "home_page",
+        "docs_url",
+        "organization",
+        "nextflow_version",
+        "diagram",
+        "default_branch",
+        "main_script",
+        mode="before",
+    )
+    @classmethod
+    def _null_to_default(cls, value: Any, info: ValidationInfo) -> Any:
+        # `nextflow config -o json` emits null (or "") for unset manifest keys
+        if value is None or value == "":
+            assert info.field_name is not None  # mypy
+            return cls.model_fields[info.field_name].get_default()
+        return value
