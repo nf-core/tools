@@ -1217,7 +1217,7 @@ def load_tools_config(directory: Path | None = None) -> tuple[Path | None, "NFCo
     import yaml
     from pydantic import ValidationError
 
-    from nf_core.pydantic_models import NFCoreTemplateConfig, NFCoreYamlConfig
+    from nf_core.pydantic_models import NextflowManifest, NFCoreTemplateConfig, NFCoreYamlConfig
 
     tools_config = {}
     directory = directory or Path()
@@ -1257,23 +1257,22 @@ def load_tools_config(directory: Path | None = None) -> tuple[Path | None, "NFCo
         template = tools_config.get("template")
         config_template_keys = template.keys() if template is not None else []
         # Get author names from contributors first, then fallback to author
-        manifest = wf_config.get("manifest", {})
-        contributors = manifest.get("contributors", [])
-        if contributors:
-            names = [c.get("name", "") for c in contributors if c.get("name")]
+        manifest = NextflowManifest.model_validate(wf_config.get("manifest", {}))
+        short_name = manifest.name.rpartition("/")[2]
+        author_names: str | None
+        if manifest.contributors:
+            names = [c.get("name", "") for c in manifest.contributors if c.get("name")]
             author_names = ", ".join(names)
-        elif manifest.get("author"):
-            author_names = manifest.get("author", "")
         else:
-            author_names = None
+            author_names = manifest.author or None
         if nf_core_yaml_config.template is None:
             # The .nf-core.yml file did not contain template information
             nf_core_yaml_config.template = NFCoreTemplateConfig(
                 org="nf-core",
-                name=manifest.get("name", "/").split("/")[-1],
-                description=manifest.get("description", ""),
+                name=short_name,
+                description=manifest.description,
                 author=author_names,
-                version=manifest.get("version", ""),
+                version=manifest.version,
                 outdir=Path(directory),
                 is_nfcore=True,
             )
@@ -1281,10 +1280,10 @@ def load_tools_config(directory: Path | None = None) -> tuple[Path | None, "NFCo
             # The .nf-core.yml file contained the old prefix or skip keys
             nf_core_yaml_config.template = NFCoreTemplateConfig(
                 org=tools_config["template"].get("prefix", tools_config["template"].get("org", "nf-core")),
-                name=tools_config["template"].get("name", manifest.get("name", "/").split("/")[-1]),
-                description=tools_config["template"].get("description", manifest.get("description", "")),
+                name=tools_config["template"].get("name", short_name),
+                description=tools_config["template"].get("description", manifest.description),
                 author=tools_config["template"].get("author", author_names),
-                version=tools_config["template"].get("version", manifest.get("version", "")),
+                version=tools_config["template"].get("version", manifest.version),
                 outdir=tools_config["template"].get("outdir", str(directory)),
                 skip_features=tools_config["template"].get("skip", tools_config["template"].get("skip_features")),
                 is_nfcore=tools_config["template"].get("prefix", tools_config["template"].get("org")) == "nf-core",

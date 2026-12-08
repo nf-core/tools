@@ -222,6 +222,8 @@ class NextflowManifest(BaseModel):
     organization: str = "nf-core"
     nextflow_version: str = Field("", alias="nextflowVersion")
     diagram: str = ""
+    default_branch: str = Field("", alias="defaultBranch")
+    main_script: str = Field("main.nf", alias="mainScript")
     contributors: Any = None
     """ Left untyped so callers can report malformed values themselves """
 
@@ -235,6 +237,8 @@ class NextflowManifest(BaseModel):
         "organization",
         "nextflow_version",
         "diagram",
+        "default_branch",
+        "main_script",
         mode="before",
     )
     @classmethod

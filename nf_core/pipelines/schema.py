@@ -18,6 +18,7 @@ from rich.syntax import Syntax
 import nf_core.pipelines.list
 import nf_core.utils
 from nf_core.pipelines.lint_utils import dump_json_with_prettier, run_prettier_on_file
+from nf_core.pydantic_models import NextflowManifest
 
 log = logging.getLogger(__name__)
 
@@ -671,6 +672,11 @@ class PipelineSchema:
             out += "|\n"
         return out
 
+    @property
+    def manifest(self) -> NextflowManifest:
+        """`pipeline_manifest` with defaults for unset fields; use the dict to check whether a key was set"""
+        return NextflowManifest.model_validate(self.pipeline_manifest)
+
     def markdown_to_html(self, markdown_str):
         """
         Convert markdown to html
@@ -687,8 +693,8 @@ class PipelineSchema:
         schema_template = env.get_template("nextflow_schema.json")
 
         template_vars = {
-            "name": self.pipeline_manifest.get("name", Path(self.schema_filename).parent.name).strip("'"),
-            "description": self.pipeline_manifest.get("description", "").strip("'"),
+            "name": (self.manifest.name or Path(self.schema_filename).parent.name).strip("'"),
+            "description": self.manifest.description.strip("'"),
         }
 
         self.schema = json.loads(schema_template.render(template_vars))
