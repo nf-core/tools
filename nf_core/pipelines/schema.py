@@ -6,6 +6,7 @@ import logging
 import tempfile
 import webbrowser
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import jinja2
 import jsonschema
@@ -18,7 +19,9 @@ from rich.syntax import Syntax
 import nf_core.pipelines.list
 import nf_core.utils
 from nf_core.pipelines.lint_utils import dump_json_with_prettier, run_prettier_on_file
-from nf_core.pydantic_models import NextflowManifest
+
+if TYPE_CHECKING:
+    from nf_core.pydantic_models import NextflowManifest
 
 log = logging.getLogger(__name__)
 
@@ -673,8 +676,10 @@ class PipelineSchema:
         return out
 
     @property
-    def manifest(self) -> NextflowManifest:
+    def manifest(self) -> "NextflowManifest":
         """`pipeline_manifest` with defaults for unset fields; use the dict to check whether a key was set"""
+        from nf_core.pydantic_models import NextflowManifest
+
         return NextflowManifest.model_validate(self.pipeline_manifest)
 
     def markdown_to_html(self, markdown_str):
