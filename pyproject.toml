@@ -44,7 +44,7 @@ dependencies = [
     "prompt_toolkit<=3.0.52",
     "pydantic>=2.2.1",
     "pyyaml",
-    "questionary>=2.0.1",
+    "questionary>=2.1.1",
     "refgenie",
     "requests",
     "requests_cache",
