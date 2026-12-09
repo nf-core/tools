@@ -180,7 +180,15 @@ class ComponentLint(ComponentCommand):
                 "module_changes",
             ]
         else:
-            return ["environment_yml", "main_nf", "meta_yml", "module_todos", "module_deprecations", "module_tests"]
+            return [
+                "environment_yml",
+                "main_nf",
+                "meta_yml",
+                "module_todos",
+                "module_deprecations",
+                "module_suite_version",
+                "module_tests",
+            ]
 
     @staticmethod
     def get_all_subworkflow_lint_tests(is_pipeline):

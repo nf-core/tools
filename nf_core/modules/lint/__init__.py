@@ -34,6 +34,7 @@ from .meta_yml import meta_yml, meta_yml_containers, obtain_inputs, obtain_outpu
 from .module_changes import module_changes
 from .module_deprecations import module_deprecations
 from .module_patch import module_patch
+from .module_suite_version import module_suite_version
 from .module_tests import module_tests
 from .module_todos import module_todos
 from .module_version import module_version
@@ -56,6 +57,7 @@ class ModuleLint(ComponentLint):
     module_changes = module_changes
     module_deprecations = module_deprecations
     module_patch = module_patch
+    module_suite_version = module_suite_version
     module_tests = module_tests
     module_todos = module_todos
     module_version = module_version
