@@ -10,7 +10,6 @@ from jsonschema import exceptions, validators
 
 from nf_core.components.components_differ import ComponentsDiffer
 from nf_core.components.components_utils import read_meta_yml as read_component_meta_yml
-from nf_core.components.components_utils import yaml as ruamel_yaml
 from nf_core.components.lint import ComponentLint
 from nf_core.components.nfcore_component import NFCoreComponent
 from nf_core.modules.lint.module_containers import (
@@ -77,7 +76,7 @@ def meta_yml(module_lint_object: ModuleLint, module: NFCoreComponent, allow_miss
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
     If the module is patched, the patch must be reverse-applicable to the
-    current ``meta.yml`` so the pre-patch content can be linted. A warning is
+    component. The installed ``meta.yml`` is compared with the installed ``main.nf``. A warning is
     issued, and the remaining ``meta_yml`` checks are skipped for this module,
     if the patch is outdated or has been edited and can no longer be applied.
 
@@ -185,7 +184,7 @@ def meta_yml(module_lint_object: ModuleLint, module: NFCoreComponent, allow_miss
             )
         return
 
-    # read_meta_yml returns the reverse-patched content for patched modules
+    # Read the installed metadata after checking that any patch can still be reversed.
     try:
         meta_yaml = read_meta_yml_patched(module_lint_object, module)
     except LookupError:
@@ -433,18 +432,16 @@ def read_meta_yml_patched(module_lint_object: ComponentLint, module: NFCoreCompo
     if module_lint_object.modules_repo.repo_path is None:
         raise ValueError("modules_repo.repo_path is None")
 
-    # Check if we have a patch file, get original file in that case
+    # Verify the patch can still be reversed, but lint the installed metadata.
     if module.is_patched:
-        lines = ComponentsDiffer.try_apply_patch(
+        ComponentsDiffer.try_apply_patch(
             module.component_type,
             module.component_name,
             module_lint_object.modules_repo.repo_path,
             module.patch_path,
             Path(module.component_dir).relative_to(module.base_dir),
             reverse=True,
-        ).get("meta.yml")
-        if lines is not None:
-            return ruamel_yaml.load("".join(lines))
+        )
     if module.meta_yml is None:
         return None
     return read_component_meta_yml(module.meta_yml)
