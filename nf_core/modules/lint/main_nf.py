@@ -73,6 +73,14 @@ def main_nf(
     singularity equivalent, i.e., ``quay.io/biocontainers/`` or
     ``community.wave.seqera.io/``.
     It is skipped for modules listed under ``singularity`` in ``.github/skip_nf_test.json``.
+    Modules with an ``exec:`` block run natively and have no container, so this check and
+    ``docker_tag`` are skipped for them.
+
+    docker_tag
+    ^^^^^^^^^^
+
+    A Docker container must be resolvable via ``nextflow inspect -profile docker``.
+    It is skipped for modules with an ``exec:`` block.
 
     oras_singularity_tag
     ^^^^^^^^^^^^^^^^^^^^^
@@ -240,7 +248,9 @@ def main_nf(
         module.passed.append(("main_nf", "main_nf_script_outputs", "Process 'output' block found", module.main_nf))
 
     # Check the process definitions
-    containers_match = check_process_section(module, process_lines, registry, fix_version, progress_bar)
+    containers_match = check_process_section(
+        module, process_lines, registry, fix_version, progress_bar, is_exec=bool(exec_lines)
+    )
     if containers_match is True:
         module.passed.append(("main_nf", "main_nf_container", "Container versions match", module.main_nf))
     elif containers_match is False:
@@ -476,7 +486,12 @@ def check_when_section(module, lines):
 
 
 def check_process_section(
-    module, lines: list[str], registry: tuple[str, ...], fix_version: bool, progress_bar: Progress | None
+    module,
+    lines: list[str],
+    registry: tuple[str, ...],
+    fix_version: bool,
+    progress_bar: Progress | None,
+    is_exec: bool = False,
 ):
     """Lint the section of a module between the process definition
     and the 'input:' definition
@@ -488,6 +503,8 @@ def check_process_section(
         registry (tuple[str, ...]): Allowed container registry prefixes.
         fix_version (bool): Fix software version
         progress_bar (ProgressBar): Progress bar to update.
+        is_exec (bool): Whether the module has an ``exec:`` block, which runs natively
+            in the Nextflow JVM and so has no container to check.
 
     Returns:
         bool | None: True if the singularity and docker container versions match,
@@ -506,8 +523,9 @@ def check_process_section(
     # profile lets Nextflow evaluate the container selection logic for us and return the
     # fully resolved container in its JSON output. Either may be None if the corresponding
     # container could not be resolved (e.g. Nextflow too old, or no such container).
-    docker_container = module.get_container_with_inspect(profile="docker")
-    singularity_container = module.get_container_with_inspect(profile="singularity")
+    # `exec:` modules have no container, so there is nothing to resolve for them.
+    docker_container = None if is_exec else module.get_container_with_inspect(profile="docker")
+    singularity_container = None if is_exec else module.get_container_with_inspect(profile="singularity")
 
     # `nextflow inspect -profile singularity` falls back to the docker container when the
     # module has no singularity-specific image. A bare biocontainers/Seqera docker image is
@@ -519,13 +537,13 @@ def check_process_section(
         singularity_container = None
 
     # Modules listed under "singularity" in .github/skip_nf_test.json have no singularity
-    # container on purpose, so the singularity_tag check is skipped for them.
-    skip_singularity = module.component_dir.resolve() in _load_skip_nf_test_sets(module.base_dir).get(
+    # container on purpose, and `exec:` modules have none at all, so the singularity_tag check is skipped for them.
+    skip_singularity = is_exec or module.component_dir.resolve() in _load_skip_nf_test_sets(module.base_dir).get(
         "singularity", frozenset()
     )
 
     if skip_singularity:
-        log.debug(f"Skipping singularity_tag check for {module.component_name} (skipped in skip_nf_test.json)")
+        log.debug(f"Skipping singularity_tag check for {module.component_name}")
     elif singularity_container is not None:
         module.passed.append(
             ("main_nf", "singularity_tag", f"Found singularity container: {singularity_container}", module.main_nf)
@@ -546,7 +564,9 @@ def check_process_section(
 
     else:
         module.failed.append(("main_nf", "singularity_tag", "Unable to resolve singularity container", module.main_nf))
-    if docker_container is not None:
+    if is_exec:
+        log.debug(f"Skipping docker_tag check for {module.component_name} (uses an exec: block)")
+    elif docker_container is not None:
         module.passed.append(("main_nf", "docker_tag", f"Found docker container: {docker_container}", module.main_nf))
     else:
         module.failed.append(("main_nf", "docker_tag", "Unable to resolve docker container", module.main_nf))
