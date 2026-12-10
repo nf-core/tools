@@ -14,6 +14,9 @@ from nf_core.modules.lint.main_nf import (
     check_process_section,
     check_script_section,
 )
+from nf_core.modules.lint.main_nf import (
+    main_nf as lint_main_nf,
+)
 
 from ...test_modules import TestModules
 from ...utils import GITLAB_NFTEST_BRANCH, GITLAB_URL
@@ -265,6 +268,81 @@ def test_check_process_section_singularity_container(
 
     assert_outcome("singularity_tag", singularity_tag)
     assert_outcome("oras_singularity_tag", oras_singularity_tag)
+
+
+def test_check_process_section_exec_skips_container_checks(tmp_path):
+    """`exec:` modules run natively and have no container, so neither container is resolved
+    and neither docker_tag nor singularity_tag is reported."""
+    mock_lint = MockModuleLint()
+    mock_lint.component_name = "tool/subtool"
+    mock_lint.process_name = "TOOL_SUBTOOL"
+    mock_lint.component_dir = tmp_path
+    mock_lint.base_dir = tmp_path
+    mock_lint.get_container_with_inspect = MagicMock(return_value=None)
+
+    containers_match = check_process_section(
+        mock_lint,
+        ["label 'process_single'"],
+        ("quay.io",),
+        False,
+        None,
+        is_exec=True,
+    )
+
+    mock_lint.get_container_with_inspect.assert_not_called()
+    assert containers_match is None
+    for lint_test in ("docker_tag", "singularity_tag", "oras_singularity_tag"):
+        assert not any(r[1] == lint_test for r in mock_lint.passed + mock_lint.failed), lint_test
+
+
+def test_check_process_section_without_exec_reports_missing_containers(tmp_path):
+    """Without an `exec:` block, unresolvable containers are still reported as failures."""
+    mock_lint = MockModuleLint()
+    mock_lint.component_name = "tool/subtool"
+    mock_lint.process_name = "TOOL_SUBTOOL"
+    mock_lint.component_dir = tmp_path
+    mock_lint.base_dir = tmp_path
+
+    check_process_section(mock_lint, ["label 'process_single'"], ("quay.io",), False, None)
+
+    failed = {r[1] for r in mock_lint.failed}
+    assert {"docker_tag", "singularity_tag"} <= failed
+
+
+def test_main_nf_exec_module_skips_container_checks(tmp_path):
+    """An `exec:` module linted end to end must not report docker_tag or singularity_tag."""
+    main_nf_file = tmp_path / "main.nf"
+    main_nf_file.write_text(
+        """
+process TOOL_SUBTOOL {
+    label 'process_single'
+
+    input:
+    tuple val(meta), val(input)
+
+    output:
+    tuple val(meta), path("*.txt"), emit: txt
+
+    exec:
+    file(input).copyTo(task.workDir.resolve("out.txt"))
+}
+"""
+    )
+    mock_lint = MockModuleLint()
+    mock_lint.is_patched = False
+    mock_lint.main_nf = main_nf_file
+    mock_lint.component_name = "tool/subtool"
+    mock_lint.process_name = "TOOL_SUBTOOL"
+    mock_lint.component_dir = tmp_path
+    mock_lint.base_dir = tmp_path
+    mock_lint.get_container_with_inspect = MagicMock(return_value=None)
+
+    lint_main_nf(MagicMock(), mock_lint, False, ("quay.io",), None)
+
+    assert any(r[1] == "main_nf_script_shell" for r in mock_lint.passed)
+    all_tests = {r[1] for r in mock_lint.passed + mock_lint.warned + mock_lint.failed}
+    assert "docker_tag" not in all_tests
+    assert "singularity_tag" not in all_tests
 
 
 class TestMainNfLinting(TestModules):
