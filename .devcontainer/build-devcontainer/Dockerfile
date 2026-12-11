@@ -1,20 +1,16 @@
 # devcontainers/miniconda image based on debian (bookworm)
 # see tags and images: https://mcr.microsoft.com/en-us/artifact/mar/devcontainers/miniconda/tags
-FROM mcr.microsoft.com/devcontainers/miniconda@sha256:617c7e42311066ac0bac3b7f0a3647daa9eec70fb8e3aeb8a5b083337a8a8687 AS build
+FROM mcr.microsoft.com/devcontainers/miniconda@sha256:94664867d503ef3f18b317cea05090a26b6bac1a9adce64a2f9c89afcc960f97 AS build
 
-# copy this repo at current revision
-COPY . /root/nfcore-tools/
+# Replace the Anaconda defaults channels (which require accepting their Terms of Service)
+# with conda-forge and bioconda. Uses --system because defaults is set in /opt/conda/.condarc
+RUN conda config --system --remove channels defaults && \
+    conda config --system --add channels bioconda && \
+    conda config --system --add channels conda-forge && \
+    conda config --system --set channel_priority strict
 
-# Explicitly reinstall python 3.13 via conda
-# Install uv and local nf-core tools version, and precommit hooks
-RUN cd /root/nfcore-tools/ && \
-    conda install -y python=3.13 && \
-    pip install --no-cache-dir --upgrade pip uv && \
-    uv pip install --system --no-cache-dir . && \
-    rm -rf /root/.cache/pip /root/.cache/uv
-
-# Install nextflow and nf-test via conda and run conda clean
-RUN conda install -c bioconda -y nextflow nf-test && \
+# Install python 3.14 (the image's Anaconda packages are built for 3.14), uv, nextflow and nf-test in one solve
+RUN conda install -y python=3.14 uv nextflow nf-test && \
     conda clean -afy
 
 # Install dependencies for apptainer build and apptainer and run apt clean
@@ -26,8 +22,14 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# copy this repo at current revision (after the slow installs, so source edits keep their cache)
+COPY . /root/nfcore-tools/
+
+# Install local nf-core tools version
+RUN uv pip install --system --no-cache-dir /root/nfcore-tools/
+
 # Final stage to copy only the required files after installation
-FROM mcr.microsoft.com/devcontainers/base:2.1.11-debian12@sha256:bb7b81b6e5be17b5267f92f4ffda534fea37dab1df97b5e86c1f9b91da5c0b5d AS final
+FROM mcr.microsoft.com/devcontainers/base:2.2.7-debian12@sha256:06701e75787b0b948709e803f95b42cabf37607b1c308c57471d6f0252149d87 AS final
 
 # Copy only the conda environment and site-packages from build stage
 COPY --from=build /opt/conda /opt/conda
