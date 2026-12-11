@@ -325,7 +325,7 @@ class PipelineSchema:
             jsonschema.validate(self.schema_defaults, strip_required(self.schema))
         except jsonschema.exceptions.ValidationError as e:
             log.debug(f"Complete error message:\n{e}")
-            raise AssertionError(f"Default parameters are invalid: {e.message}") from e
+            raise AssertionError(f"Default parameters are invalid at {e.json_path}: {e.message}") from e
         for param, default in self.schema_defaults.items():
             if default in ("null", "", None, "None") or default is False:
                 log.warning(
