@@ -31,6 +31,8 @@ authors = [
 ]
 requires-python = ">=3.11, <4"
 dependencies = [
+    "ast-grep-py>=0.44.0",
+    "tree-sitter-nextflow[core]>=0.4.1,<0.5; sys_platform != 'win32'",
     "click",
     "filetype",
     "GitPython",
