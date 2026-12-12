@@ -134,7 +134,7 @@ def main_nf(
                 module.patch_path,
                 module.component_dir.relative_to(module.base_dir),
                 reverse=True,
-            ).get("main.nf", [""])
+            ).get("main.nf", [])
         except LookupError:
             module.warned.append(
                 (
