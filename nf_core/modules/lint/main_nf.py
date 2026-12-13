@@ -420,7 +420,7 @@ def check_script_section(module, lines):
     permitted_meta_keys = {"id", "single_end", "strandedness"}
     invalid_meta_keys = [
         f"{prefix}{key}"
-        for prefix, key in re.findall(r"(?<!\.)\b(meta\d*\??\.)(\w+)\b(?!\()", script)
+        for prefix, key in re.findall(r"(?<![./])\b(meta\d*\??\.)(\w+)\b(?!\()", script)
         if key not in permitted_meta_keys
     ]
     if not invalid_meta_keys:
