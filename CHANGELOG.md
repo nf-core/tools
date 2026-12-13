@@ -20,7 +20,7 @@
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
-- don't report files such as `${prefix}/meta.json` as invalid `meta` keys ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
+- don't report files such as `${prefix}/meta.json` as invalid `meta` keys ([#4681](https://github.com/nf-core/tools/pull/4681))
 
 ### Modules
 
