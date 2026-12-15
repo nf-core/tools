@@ -1,12 +1,11 @@
-FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+# uv image from ghcr.io: ships uv and avoids Docker Hub pull rate limits
+FROM ghcr.io/astral-sh/uv:python3.15-trixie-slim@sha256:13f26d88c3acd9b155db42e52d4d6e5620d94f5f6617dee5461dfdf550fb4df6
 LABEL authors="phil.ewels@seqera.io,erik.danielsson@scilifelab.se" \
-    description="Docker image containing requirements for nf-core/tools"
+    description="Docker image containing requirements for nf-core/tools" \
+    org.opencontainers.image.source="https://github.com/nf-core/tools"
 
 # Do not pick up python packages from $HOME
 ENV PYTHONNUSERSITE=1
-
-# Install uv
-RUN python -m pip install --no-cache-dir uv
 
 # Install Nextflow dependencies (headless Java: no desktop libraries needed)
 # man dir is required for the Java installation
