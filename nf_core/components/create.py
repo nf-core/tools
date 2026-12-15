@@ -18,6 +18,7 @@ import nf_core
 import nf_core.utils
 from nf_core.components.components_command import ComponentCommand
 from nf_core.components.components_utils import get_biotools_id, get_biotools_response, get_channel_info_from_biotools
+from nf_core.components.constants import PROCESS_LABEL_AXES
 from nf_core.pipelines.lint_utils import run_prettier_on_file
 
 log = logging.getLogger(__name__)
@@ -247,31 +248,11 @@ class ComponentCreate(ComponentCommand):
                 log.info(f"Could not find a Docker/Singularity container ({e})")
 
     def _get_module_structure_components(self):
-        process_label_defaults = [
-            # Axis-decomposed labels (preferred)
-            "process_cpus_single",
-            "process_cpus_low",
-            "process_cpus_medium",
-            "process_cpus_high",
-            "process_mem_low",
-            "process_mem_medium",
-            "process_mem_high",
-            "process_time_short",
-            "process_time_medium",
-            "process_time_long",
-            # Legacy combined labels (kept for backwards compatibility, to be deprecated)
-            "process_single",
-            "process_low",
-            "process_medium",
-            "process_high",
-            "process_long",
-            "process_low_memory",
-            "process_high_memory",
-        ]
+        process_label_defaults = list(PROCESS_LABEL_AXES)
         if self.process_label is None:
             log.info(
                 "Provide an appropriate resource label for the process, taken from the "
-                "[link=https://github.com/nf-core/tools/blob/main/nf_core/pipeline-template/conf/base.config#L29]nf-core pipeline template[/link].\n"
+                "[link=https://github.com/nf-core/tools/blob/main/nf_core/pipeline-template/conf/base.config]nf-core pipeline template[/link].\n"
                 "For example: {}".format(", ".join(process_label_defaults))
             )
         while self.process_label is None:
@@ -280,7 +261,7 @@ class ComponentCreate(ComponentCommand):
                 "Process resource label:",
                 choices=process_label_defaults,
                 style=nf_core.utils.nfcore_question_style,
-                default="process_single",
+                default="process_cpus_single",
             ).unsafe_ask()
 
         if self.has_meta is None:

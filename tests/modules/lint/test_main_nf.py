@@ -1,9 +1,11 @@
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import nf_core.modules.lint
+from nf_core.components.constants import LEGACY_PROCESS_LABEL_AXES
 from nf_core.components.nfcore_component import NFCoreComponent
 from nf_core.modules.lint.main_nf import (
     _parse_output_topics,
@@ -73,19 +75,27 @@ def test_process_name_format(process_name, component_name, passed, warned, faile
         ("label 'process_cpus_high'\nlabel 'process_mem_low'\ncpus 12", 1, 0, 0),
         # Same axis twice — conflict
         ("label 'process_cpus_high'\nlabel 'process_cpus_low'\ncpus 12", 0, 1, 0),
-        # Legacy label warns (no new-style label present, so also warns "not found")
-        ("label 'process_high'\ncpus 12", 0, 2, 0),
-        # Two legacy labels warn legacy + not-found (distinct, so no dup warn)
+        # Legacy label only: deprecation warning
+        ("label 'process_high'\ncpus 12", 0, 1, 0),
+        # Two legacy labels setting the same axes: legacy + conflict
         ("label 'process_high'\nlabel 'process_low'\ncpus 12", 0, 2, 0),
-        # Duplicate legacy labels: not-found + legacy + duplicate
-        ("label 'process_high'\nlabel 'process_high'\ncpus 12", 0, 3, 0),
+        # Legacy and new-style label setting the same axis: legacy + conflict
+        ("label 'process_high'\nlabel 'process_cpus_low'\ncpus 12", 0, 2, 0),
+        # Legacy and new-style label on different axes: legacy warn, new-style label passes
+        ("label 'process_long'\nlabel 'process_cpus_high'\ncpus 12", 1, 1, 0),
+        # Duplicate legacy labels: legacy + duplicate
+        ("label 'process_high'\nlabel 'process_high'\ncpus 12", 0, 2, 0),
         # Non-alphanumeric characters in label: non-alphanumeric warn + not-found warn
         ("label 'a:label:with:colons'\ncpus 12", 0, 2, 0),
-        # Non-standard (bad) label only: passes axis check but warns non-standard
-        ("label 'process_extra_label'\ncpus 12", 1, 1, 0),
-        # Legacy + non-standard: passes axis check, warns legacy and non-standard
-        ("label 'process_high'\nlabel 'process_extra_label'\ncpus 12", 1, 2, 0),
-        # Non-standard duplicates without quotes: conflict + non-standard + duplicate
+        # Non-standard label only: not-found + non-standard
+        ("label 'process_extra_label'\ncpus 12", 0, 2, 0),
+        # Non-standard labels sharing a name segment are not treated as conflicting
+        ("label 'process_extra_a'\nlabel 'process_extra_b'\ncpus 12", 0, 2, 0),
+        # Legacy + non-standard: legacy + non-standard
+        ("label 'process_high'\nlabel 'process_extra_label'\ncpus 12", 0, 2, 0),
+        # New-style + non-standard: new-style passes, non-standard warns
+        ("label 'process_cpus_high'\nlabel 'process_extra_label'\ncpus 12", 1, 1, 0),
+        # Non-standard duplicates without quotes: not-found + non-standard + duplicate
         ("label process_extra_label\nlabel process_extra_label\ncpus 12", 0, 3, 0),
         # No label found
         ("cpus 12", 0, 1, 0),
@@ -394,9 +404,18 @@ class TestMainNfLinting(TestModules):
         module_lint.lint(print_results=False, module="bamstats/generalstats")
         assert len(module_lint.failed) == 0, f"Linting failed with {[x.__dict__ for x in module_lint.failed]}"
         # TODO: once modules are migrated to axis-decomposed labels, remove the filter and assert len(module_lint.warned) == 0
-        non_label_warned = [w for w in module_lint.warned if w.lint_test != "process_standard_label"]
-        assert len(non_label_warned) == 0, (
-            f"Expected 0 non-label warnings, got {[x.__dict__ for x in non_label_warned]}"
+        # Tolerate only the deprecation warning, and only for labels that really are legacy
+        deprecation_warned = [
+            w
+            for w in module_lint.warned
+            if w.lint_test == "process_standard_label" and w.message.startswith("Deprecated process labels found")
+        ]
+        for w in deprecation_warned:
+            named_labels = re.findall(r"`([^`]+)`", w.message)
+            assert named_labels and set(named_labels) <= LEGACY_PROCESS_LABEL_AXES.keys(), w.message
+        other_warned = [w for w in module_lint.warned if w not in deprecation_warned]
+        assert len(other_warned) == 0, (
+            f"Expected 0 warnings besides deprecated labels, got {[x.__dict__ for x in other_warned]}"
         )
 
         assert len(module_lint.passed) > 0

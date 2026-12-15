@@ -8,6 +8,7 @@ import re
 from rich.progress import Progress
 
 from nf_core.components.components_differ import ComponentsDiffer
+from nf_core.components.constants import LEGACY_PROCESS_LABEL_AXES, PROCESS_LABEL_AXES
 from nf_core.components.nfcore_component import NFCoreComponent
 from nf_core.modules.lint.meta_yml import _load_skip_nf_test_sets
 
@@ -123,7 +124,8 @@ def main_nf(
     ``process_time_short``, ``process_time_medium``, ``process_time_long``.
     Legacy labels are ``process_single``, ``process_low``, ``process_medium``,
     ``process_high``, ``process_long``, ``process_low_memory``,
-    ``process_high_memory``.
+    ``process_high_memory``. A warning is also issued if two labels set the same
+    resource (CPUs, memory or time), since one would silently override the other.
     """
 
     inputs: list[str] = []
@@ -638,110 +640,89 @@ def check_process_name_format(module, process_name, component_name):
 
 
 def check_process_labels(module, lines):
-    correct_process_labels = [
-        # Axis-decomposed labels (preferred)
-        "process_cpus_single",
-        "process_cpus_low",
-        "process_cpus_medium",
-        "process_cpus_high",
-        "process_mem_low",
-        "process_mem_medium",
-        "process_mem_high",
-        "process_time_short",
-        "process_time_medium",
-        "process_time_long",
-    ]
-    legacy_process_labels = [
-        "process_single",
-        "process_low",
-        "process_medium",
-        "process_high",
-        "process_long",
-        "process_low_memory",
-        "process_high_memory",
-    ]
     all_labels = [line.strip() for line in lines if line.lstrip().startswith("label ")]
+    if not all_labels:
+        module.warned.append(("main_nf", "process_standard_label", "Process label not specified", module.main_nf))
+        return
     bad_labels = []
     good_labels = []
     legacy_labels = []
-    if len(all_labels) > 0:
-        for label in all_labels:
-            match = re.match(r"^label\s+'?\"?([a-zA-Z0-9_-]+)'?\"?$", label)
-            if match is None:
-                module.warned.append(
-                    (
-                        "main_nf",
-                        "process_standard_label",
-                        f"Specified label appears to contain non-alphanumerics: {label}",
-                        module.main_nf,
-                    )
-                )
-                continue
-            label = match.group(1)
-            if label not in correct_process_labels and label not in legacy_process_labels:
-                bad_labels.append(label)
-            if label in legacy_process_labels:
-                legacy_labels.append(label)
-            else:
-                good_labels.append(label)
-        if legacy_labels:
+    for label in all_labels:
+        match = re.match(r"^label\s+'?\"?([a-zA-Z0-9_-]+)'?\"?$", label)
+        if match is None:
             module.warned.append(
                 (
                     "main_nf",
                     "process_standard_label",
-                    f"Deprecated process label found: `{legacy_labels[0]}`. Use the new standard labels instead:  https://nf-co.re/docs/developing/migration-guides/resource-labels",
+                    f"Specified label appears to contain non-alphanumerics: {label}",
                     module.main_nf,
                 )
             )
-        axes = [label.split("_")[1] for label in good_labels if len(label.split("_")) > 1]
-        if len(axes) != len(set(axes)):
-            conflicting = [
-                label
-                for label in good_labels
-                if axes.count(label.split("_")[1] if len(label.split("_")) > 1 else "") > 1
-            ]
-            module.warned.append(
-                (
-                    "main_nf",
-                    "process_standard_label",
-                    f"Conflicting process labels found: `{'`,`'.join(conflicting)}`",
-                    module.main_nf,
-                )
-            )
-        elif good_labels:
-            module.passed.append(
-                (
-                    "main_nf",
-                    "process_standard_label",
-                    f"Correct process labels: `{'`,`'.join(good_labels)}`",
-                    module.main_nf,
-                )
-            )
+            continue
+        label = match.group(1)
+        if label in PROCESS_LABEL_AXES:
+            good_labels.append(label)
+        elif label in LEGACY_PROCESS_LABEL_AXES:
+            legacy_labels.append(label)
         else:
-            module.warned.append(
-                ("main_nf", "process_standard_label", "Standard process label not found", module.main_nf)
+            bad_labels.append(label)
+    if legacy_labels:
+        module.warned.append(
+            (
+                "main_nf",
+                "process_standard_label",
+                f"Deprecated process labels found: `{'`,`'.join(legacy_labels)}`. Use the new standard labels instead: https://nf-co.re/docs/developing/migration-guides/resource-labels",
+                module.main_nf,
             )
-        if len(bad_labels) > 0:
-            module.warned.append(
-                (
-                    "main_nf",
-                    "process_standard_label",
-                    f"Non-standard labels found: `{'`,`'.join(bad_labels)}`",
-                    module.main_nf,
-                )
+        )
+    # Distinct known labels that set the same resource (duplicates are reported separately)
+    label_axes = {
+        label: PROCESS_LABEL_AXES.get(label) or LEGACY_PROCESS_LABEL_AXES[label]
+        for label in good_labels + legacy_labels
+    }
+    conflicting = [
+        label
+        for label, axes in label_axes.items()
+        if any(axes & other_axes for other, other_axes in label_axes.items() if other != label)
+    ]
+    if conflicting:
+        module.warned.append(
+            (
+                "main_nf",
+                "process_standard_label",
+                f"Conflicting process labels found: `{'`,`'.join(conflicting)}`",
+                module.main_nf,
             )
-        if len(all_labels) > len(set(all_labels)):
-            module.warned.append(
-                (
-                    "main_nf",
-                    "process_standard_label",
-                    f"Duplicate labels found: `{'`,`'.join(sorted(all_labels))}`",
-                    module.main_nf,
-                )
+        )
+    elif good_labels:
+        module.passed.append(
+            (
+                "main_nf",
+                "process_standard_label",
+                f"Correct process labels: `{'`,`'.join(good_labels)}`",
+                module.main_nf,
             )
-
-    else:
-        module.warned.append(("main_nf", "process_standard_label", "Process label not specified", module.main_nf))
+        )
+    elif not legacy_labels:
+        module.warned.append(("main_nf", "process_standard_label", "Standard process label not found", module.main_nf))
+    if bad_labels:
+        module.warned.append(
+            (
+                "main_nf",
+                "process_standard_label",
+                f"Non-standard labels found: `{'`,`'.join(bad_labels)}`",
+                module.main_nf,
+            )
+        )
+    if len(all_labels) > len(set(all_labels)):
+        module.warned.append(
+            (
+                "main_nf",
+                "process_standard_label",
+                f"Duplicate labels found: `{'`,`'.join(sorted(all_labels))}`",
+                module.main_nf,
+            )
+        )
 
 
 def check_container_link_line(module, raw_line, registry):
