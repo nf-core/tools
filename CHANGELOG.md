@@ -21,6 +21,7 @@
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
+- fix(lint): respect ignore_configs for multiqc_config's export_plots check ([#4492](https://github.com/nf-core/tools/pull/4492))
 
 ### Modules
 
