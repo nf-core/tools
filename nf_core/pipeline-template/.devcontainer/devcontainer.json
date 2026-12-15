@@ -1,7 +1,7 @@
 {
     "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
     "name": "nfcore",
-    "image": "nfcore/devcontainer:latest",
+    "image": "ghcr.io/nf-core/devcontainer:latest",
 
     "remoteUser": "root",
     "privileged": true,
