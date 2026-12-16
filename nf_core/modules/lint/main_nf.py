@@ -672,7 +672,7 @@ def check_process_labels(module, lines):
             (
                 "main_nf",
                 "process_standard_label",
-                f"Deprecated process labels found: `{'`,`'.join(legacy_labels)}`. Use the new standard labels instead: https://nf-co.re/docs/developing/migration-guides/resource-labels",
+                f"Deprecated process labels found: `{'`,`'.join(legacy_labels)}`. Use the new standard labels instead: https://nf-co.re/docs/developing/migration-guides/process-axis-labels",
                 module.main_nf,
             )
         )
