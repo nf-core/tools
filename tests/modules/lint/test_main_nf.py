@@ -73,8 +73,11 @@ def test_process_name_format(process_name, component_name, passed, warned, faile
         ("label 'process_cpus_high'\ncpus 12", 1, 0, 0),
         # Multiple axis-decomposed labels on different axes — allowed
         ("label 'process_cpus_high'\nlabel 'process_mem_low'\ncpus 12", 1, 0, 0),
+        ("label 'process_cpus_high'\nlabel 'process_mem_xlow'\ncpus 12", 1, 0, 0),
         # Same axis twice — conflict
         ("label 'process_cpus_high'\nlabel 'process_cpus_low'\ncpus 12", 0, 1, 0),
+        # Outer memory tiers on the same axis — conflict
+        ("label 'process_mem_xlow'\nlabel 'process_mem_xhigh'\ncpus 12", 0, 1, 0),
         # Legacy label only: deprecation warning
         ("label 'process_high'\ncpus 12", 0, 1, 0),
         # Two legacy labels setting the same axes: legacy + conflict

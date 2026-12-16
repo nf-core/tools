@@ -120,8 +120,9 @@ def main_nf(
     Process labels should follow the standard format. A warning is issued if a
     legacy label is used. Allowed standard labels are ``process_cpus_single``,
     ``process_cpus_low``, ``process_cpus_medium``, ``process_cpus_high``,
-    ``process_mem_low``, ``process_mem_medium``, ``process_mem_high``,
-    ``process_time_short``, ``process_time_medium``, ``process_time_long``.
+    ``process_mem_xlow``, ``process_mem_low``, ``process_mem_medium``,
+    ``process_mem_high``, ``process_mem_xhigh``, ``process_time_short``,
+    ``process_time_medium``, ``process_time_long``.
     Legacy labels are ``process_single``, ``process_low``, ``process_medium``,
     ``process_high``, ``process_long``, ``process_low_memory``,
     ``process_high_memory``. A warning is also issued if two labels set the same
