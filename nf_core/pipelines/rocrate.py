@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Code to deal with pipeline RO (Research Object) Crates"""
 
+import contextlib
 import logging
 import os
 import re
@@ -13,9 +14,11 @@ import rocrate.rocrate
 from git import GitCommandError, InvalidGitRepositoryError
 from repo2rocrate.nextflow import NextflowCrateBuilder
 from rich.progress import BarColumn, Progress
+from rocrate.model.computationalworkflow import ComputationalWorkflow
 from rocrate.model.person import Person
 from rocrate.rocrate import ROCrate as BaseROCrate
 
+from nf_core.github_api import gh_api
 from nf_core.utils import Pipeline
 
 log = logging.getLogger(__name__)
@@ -101,8 +104,11 @@ class ROCrate:
 
         """
 
+        # Used in several functions below
+        self.manifest = self.pipeline_obj.nf_config.get("manifest", {})
+
         # Check that the checkout pipeline version is the same as the requested version
-        if self.version and self.version != self.pipeline_obj.nf_config.get("manifest", {}).get("version"):
+        if self.version and self.version != self.manifest.get("version"):
             # using git checkout to get the requested version
             log.info(f"Checking out pipeline version {self.version}")
             if self.pipeline_obj.repo is None:
@@ -112,13 +118,15 @@ class ROCrate:
                 self.pipeline_obj.repo.git.checkout(self.version)
                 self.pipeline_obj = Pipeline(self.pipeline_dir)
                 self.pipeline_obj._load()
+                # Refresh the manifest
+                self.manifest = self.pipeline_obj.nf_config.get("manifest", {})
             except InvalidGitRepositoryError:
                 log.error(f"Could not find a git repository in {self.pipeline_dir}")
                 sys.exit(1)
             except GitCommandError:
                 log.error(f"Could not checkout version {self.version}")
                 sys.exit(1)
-        self.version = self.pipeline_obj.nf_config.get("manifest", {}).get("version", "")
+        self.version = self.manifest.get("version", "")
         self.make_workflow_rocrate()
 
         # Save just the JSON metadata file
@@ -160,14 +168,13 @@ class ROCrate:
 
         # Create the RO Crate object
 
-        manifest = self.pipeline_obj.nf_config.get("manifest", {})
         self.crate = custom_make_crate(
             self.pipeline_dir,
             self.pipeline_dir / "main.nf",
-            manifest.get("homePage", ""),
-            manifest.get("name", ""),
-            manifest.get("version", ""),
-            manifest.get("nextflowVersion", ""),
+            self.manifest.get("homePage", ""),
+            self.manifest.get("name", ""),
+            self.manifest.get("version", ""),
+            self.manifest.get("nextflowVersion", ""),
             diagram=diagram,
         )
 
@@ -191,12 +198,23 @@ class ROCrate:
         except FileNotFoundError:
             log.error(f"Could not find LICENSE file in {self.pipeline_dir}")
 
+        self.org_website = (self.manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
+        org_name = self.manifest.get("organization") or "nf-core"
         self.crate.add_jsonld(
-            {"@id": "https://nf-co.re/", "@type": "Organization", "name": "nf-core", "url": "https://nf-co.re/"}
+            {"@id": self.org_website, "@type": "Organization", "name": org_name, "url": self.org_website}
         )
 
         # Set metadata for main entity file
         self.set_main_entity("main.nf")
+
+    def _get_existing_keywords(self) -> list[str]:
+        """Return the main entity keywords of an existing RO-Crate in the pipeline directory, or an empty list."""
+        try:
+            main_entity = BaseROCrate(self.pipeline_dir).mainEntity
+        except (ValueError, OSError):  # no crate, or not valid JSON
+            return []
+        keywords = main_entity.get("keywords", []) if main_entity else []
+        return [keywords] if isinstance(keywords, str) else list(keywords)
 
     def set_main_entity(self, main_entity_filename: str):
         """
@@ -204,6 +222,12 @@ class ROCrate:
         """
         if self.crate.mainEntity is None:
             raise ValueError("Main entity not set")
+
+        if "/" in self.crate.name:
+            (org_short_name, pipeline_short_name) = self.crate.name.split("/", 1)
+        else:
+            org_short_name = None
+            pipeline_short_name = self.crate.name
 
         self.crate.mainEntity.append_to(
             "dct:conformsTo", "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE/", compact=True
@@ -213,25 +237,35 @@ class ROCrate:
         self.crate.mainEntity.append_to(
             "dateModified", str(datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")), compact=True
         )
-        self.crate.mainEntity.append_to("sdPublisher", {"@id": "https://nf-co.re/"}, compact=True)
-        url = "dev" if self.version.endswith("dev") else self.version
-        self.crate.mainEntity.append_to(
-            "url", f"https://nf-co.re/{self.crate.name.replace('nf-core/', '')}/{url}/", compact=True
-        )
+        self.crate.mainEntity.append_to("sdPublisher", {"@id": self.org_website}, compact=True)
+        # Expected URL for the documentation of this pipeline and version
+        url = "/".join((self.org_website, pipeline_short_name, "dev" if self.version.endswith("dev") else self.version))
+        try:
+            # Check that the URL is valid
+            response = requests.head(url, allow_redirects=True, timeout=10)
+            if response.ok:
+                self.crate.mainEntity.append_to("url", url, compact=True)
+        except requests.RequestException:
+            pass
         self.crate.mainEntity.append_to("version", self.version, compact=True)
 
         # remove duplicate entries for version
         self.crate.mainEntity["version"] = list(set(self.crate.mainEntity["version"]))
 
-        # get keywords from nf-core website
-        remote_workflows = requests.get("https://nf-co.re/pipelines.json").json()["remote_workflows"]
-        # go through all remote workflows and find the one that matches the pipeline name
+        # get keywords from GitHub
         topics = ["nf-core", "nextflow"]
-        for remote_wf in remote_workflows:
-            assert self.pipeline_obj.pipeline_name is not None  # mypy
-            if remote_wf["name"] == self.pipeline_obj.pipeline_name.replace("nf-core/", ""):
-                topics = topics + remote_wf["topics"]
-                break
+        if org_short_name and org_short_name not in topics:
+            topics.append(org_short_name)
+        try:
+            response = gh_api.safe_get(f"https://api.github.com/repos/{self.crate.name}/topics")
+            response.raise_for_status()
+            for topic in response.json()["names"]:
+                if topic not in topics:
+                    topics.append(topic)
+        except (requests.exceptions.RequestException, RuntimeError, ValueError, KeyError) as e:
+            # Keep the keywords from an existing crate rather than silently dropping the pipeline topics
+            topics = self._get_existing_keywords() or topics
+            log.warning(f"Could not fetch pipeline topics from GitHub, using keywords {topics}: {e}")
 
         log.debug(f"Adding topics: {topics}")
         self.crate.mainEntity.append_to("keywords", topics)
@@ -264,15 +298,14 @@ class ROCrate:
                                 compact=True,
                             )
 
-    def add_main_authors(self, wf_file: rocrate.model.entity.Entity) -> None:
+    def add_main_authors(self, wf_file: ComputationalWorkflow) -> None:
         """
         Add workflow authors to the crate
         """
-        manifest = self.pipeline_obj.nf_config.get("manifest", {})
         contributors = []
-        if manifest.get("contributors"):
+        if self.manifest.get("contributors"):
             contributors = self.parse_manifest_contributors()
-        if not contributors and manifest.get("author"):
+        if not contributors and self.manifest.get("author"):
             if self.pipeline_obj.repo:
                 contributors = self.parse_manifest_authors()
             else:
@@ -347,7 +380,7 @@ class ROCrate:
 
     def parse_manifest_authors(self) -> list:
         # parse manifest.author"
-        authors = [a.strip() for a in self.pipeline_obj.nf_config.get("manifest", {}).get("author", "").split(",")]
+        authors = [a.strip() for a in self.manifest.get("author", "").split(",")]
         # remove duplicates
         authors = list(set(authors))
         log.debug(f"Authors: {authors}")
@@ -374,7 +407,9 @@ class ROCrate:
 
             for git_author in git_contributors:
                 progress_bar.update(bump_progress, advance=1, name=git_author)
-                github_name = requests.get(f"https://api.github.com/users/{git_author}").json().get("name")
+                github_name = None
+                with contextlib.suppress(RuntimeError):
+                    github_name = gh_api.safe_get(f"https://api.github.com/users/{git_author}").json().get("name")
                 if github_name:
                     # remove usernames (just keep names with spaces)
                     if " " in github_name and github_name not in authors:
@@ -400,7 +435,7 @@ class ROCrate:
     def parse_manifest_contributors(self) -> list:
         field_names = ["name", "affiliation", "github", "contribution", "orcid", "email"]
         # Grab the contributor list directly from the nested config (already a list[dict])
-        contributors = self.pipeline_obj.nf_config.get("manifest", {}).get("contributors", [])
+        contributors = self.manifest.get("contributors", [])
         log.debug(f"manifest.contributors: {contributors}")
         if not isinstance(contributors, list):
             log.error(

@@ -4,12 +4,19 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+import pytest
 import responses
 
 import nf_core.components.components_utils
+from nf_core.components.components_utils import get_linked_component_branch
+from nf_core.components.constants import NF_CORE_MODULES_REMOTE
 
 from ..test_components import TestComponents
 from ..utils import mock_biotools_api_calls
+
+# Fake fork remote and feature branch for the linked-component branch tests
+FORK_REMOTE_URL = "https://github.com/organization/nf-core-modules.git"
+FORK_FEATURE_BRANCH = "feature/my-workflow"
 
 
 def test_get_components_to_install_full_path_subworkflow(tmp_path):
@@ -56,6 +63,25 @@ def test_get_components_to_install_mixed_includes(tmp_path):
     assert len(subworkflows) == 2
     sw_names = {sw["name"] for sw in subworkflows}
     assert sw_names == {"vcf_gather_bcftools", "bam_markduplicates"}
+
+
+@pytest.mark.parametrize(
+    ("component", "expected"),
+    [
+        # Current remote: fall back to the current branch
+        ({"name": "mymodule/command1", "git_remote": FORK_REMOTE_URL}, FORK_FEATURE_BRANCH),
+        # No remote given: treated as the current remote
+        ({"name": "mymodule/command1"}, FORK_FEATURE_BRANCH),
+        # Other remote without a branch: use that remote's default branch
+        ({"name": "fastqc", "git_remote": NF_CORE_MODULES_REMOTE}, None),
+        # An explicit branch is always kept
+        ({"name": "fastqc", "git_remote": NF_CORE_MODULES_REMOTE, "branch": "master"}, "master"),
+        ({"name": "mymodule/command1", "git_remote": FORK_REMOTE_URL, "branch": "dev"}, "dev"),
+    ],
+)
+def test_get_linked_component_branch(component, expected):
+    """The current branch should only apply to components from the current remote."""
+    assert get_linked_component_branch(component, FORK_REMOTE_URL, FORK_FEATURE_BRANCH) == expected
 
 
 class TestTestComponentsUtils(TestComponents):

@@ -106,6 +106,16 @@ def files_unchanged(self) -> dict[str, list[str] | bool]:
         [Path(".gitignore"), Path(".prettierignore")],
     ]
 
+    # Determine the author names to use for the template, preferring contributors over the legacy author field
+    contributors = manifest_config.get("contributors", [])
+    names = ", ".join(c.get("name", "") for c in contributors if c.get("name"))
+    if not names:
+        names = manifest_config.get("author", "")
+    if not names:
+        return {
+            "ignored": ["Required pipeline config not found - no names in `manifest.contributors` or `manifest.author`"]
+        }
+
     # Only show error messages from pipeline creation
     logging.getLogger("nf_core.pipelines.create").setLevel(logging.ERROR)
 
@@ -114,16 +124,14 @@ def files_unchanged(self) -> dict[str, list[str] | bool]:
     tmp_dir.mkdir(parents=True)
 
     # Create a template.yaml file for the pipeline creation
-    contributors = manifest_config.get("contributors", [])
-    if contributors:
-        names = ", ".join(c.get("name", "") for c in contributors if c.get("name"))
-    else:
-        names = manifest_config.get("author", "")
+    # Render the comparison with the pipeline's skipped features, so feature-dependent template content matches
+    skip_features = self.template_config.skip_features if self.template_config else None
     template_yaml = {
         "name": short_name,
         "description": manifest_config.get("description", ""),
         "author": names,
         "org": prefix,
+        "skip_features": skip_features or [],
     }
 
     template_yaml_path = Path(tmp_dir, "template.yaml")
@@ -135,7 +143,9 @@ def files_unchanged(self) -> dict[str, list[str] | bool]:
     create_obj = nf_core.pipelines.create.create.PipelineCreate(
         None, None, None, no_git=True, outdir=test_pipeline_dir, template_config=template_yaml_path
     )
-    create_obj.init_pipeline()
+    # Only render the template files: building the RO-Crate is not needed for the comparison and needs network access
+    create_obj.render_template()
+    create_obj.format_written_files()
 
     # Helper functions for file paths
     def _pf(file_path: str | Path) -> Path:
