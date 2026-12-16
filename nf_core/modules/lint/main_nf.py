@@ -122,10 +122,10 @@ def main_nf(
     ``process_cpus_low``, ``process_cpus_medium``, ``process_cpus_high``,
     ``process_mem_xlow``, ``process_mem_low``, ``process_mem_medium``,
     ``process_mem_high``, ``process_mem_xhigh``, ``process_time_short``,
-    ``process_time_medium``, ``process_time_long``.
+    ``process_time_medium``, ``process_time_long``, and the niche
+    ``process_high_memory``.
     Legacy labels are ``process_single``, ``process_low``, ``process_medium``,
-    ``process_high``, ``process_long``, ``process_low_memory``,
-    ``process_high_memory``. A warning is also issued if two labels set the same
+    ``process_high``, ``process_long`` and ``process_low_memory``. A warning is also issued if two labels set the same
     resource (CPUs, memory or time), since one would silently override the other.
     """
 
