@@ -12,14 +12,17 @@
 - avoid prek input overload and forward `--verbose` to it ([#4272](https://github.com/nf-core/tools/pull/4272))
 - limit get_wf_files to only consider files not ignored by git and remove `Pipeline.list_files()` in favour of it ([#4593](https://github.com/nf-core/tools/pull/4593))
 - make docker builds faster ([#4614](https://github.com/nf-core/tools/pull/4614))
+- Include org details from the manifest into the RO-Crate ([#4628](https://github.com/nf-core/tools/pull/4628))
 - don't run `nextflow config` when loading the `.nf-core.yml` of a non-pipeline repository ([#4632](https://github.com/nf-core/tools/pull/4632))
 - add open source support section to readme ([#4656](https://github.com/nf-core/tools/pull/4656))
+- switch from dockerhub to github container registry for the nf-core/tools image ([#4683](https://github.com/nf-core/tools/pull/4683))
 
 ### Linting
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
 - Warn in `modules lint` and `subworkflows lint` when `main.nf.test` runs `UNTAR`, `UNZIP`, `GUNZIP`, or `XZ_DECOMPRESS` to decompress test data; use nft-utils `extract()` in `setup` instead ([#4671](https://github.com/nf-core/tools/pull/4671))
+- accept axis-decomposed `process_cpus_*`, `process_mem_*` and `process_time_*` labels alongside the legacy combined labels ([#4265](https://github.com/nf-core/tools/pull/4265))
 
 ### Modules
 
@@ -42,6 +45,7 @@
 - skip `latest-everything` nf-test runs on PRs to `main`/`master` ([#4393](https://github.com/nf-core/tools/pull/4393))
 - retry tasks whose container could not be pulled or started ([#4645](https://github.com/nf-core/tools/pull/4645))
 - Write topic versions as YAML strings, so versions such as `1.20` stay as written; pipeline snapshots need updating, as numeric topic versions are now stored as strings (`1.2` becomes `"1.20"`) ([#4648](https://github.com/nf-core/tools/pull/4648))
+- add axis-decomposed `process_cpus_{single,low,medium,high}`, `process_mem_{xlow,low,medium,high,xhigh,xxhigh}` and `process_time_{short,medium,long}` labels to `base.config`; legacy combined labels remain in place pending deprecation ([#4265](https://github.com/nf-core/tools/pull/4265))
 
 ## v4.2.2 - [Metropolitan Mouse Patch 2](https://github.com/nf-core/tools/releases/tag/4.2.2) - [2026-11-12]
 
