@@ -1,6 +1,7 @@
 """Some tests covering the bump_version code."""
 
 import logging
+import re
 from pathlib import Path
 
 import yaml
@@ -38,6 +39,20 @@ class TestBumpVersion(TestPipelines):
             nf_core_yml = yaml.safe_load(fh)
             if nf_core_yml["template"]:
                 assert nf_core_yml["template"]["version"] == "1.1.0"
+
+    def test_bump_pipeline_version_only_changes_manifest_version(self):
+        """Other config settings ending in `version` keep their value"""
+        current = self.pipeline_obj.nf_config["manifest"]["version"]
+        config = self.pipeline_dir / "nextflow.config"
+        content = config.read_text()
+        assert "params {\n" in content
+        config.write_text(content.replace("params {\n", f"params {{\n    database_version = '{current}'\n", 1))
+
+        nf_core.pipelines.bump_version.bump_pipeline_version(self.pipeline_obj, "1.1.0")
+
+        new_content = config.read_text()
+        assert f"database_version = '{current}'" in new_content
+        assert re.search(r"^\s*version\s*=\s*'1\.1\.0'", new_content, re.MULTILINE)
 
     def test_dev_bump_pipeline_version(self):
         """Test that making a release works with a dev name and a leading v"""
