@@ -16,8 +16,7 @@ PROCESS_LABEL_AXES = {
     "process_mem_medium": {"memory"},
     "process_mem_high": {"memory"},
     "process_mem_xhigh": {"memory"},
-    # Niche tier above process_mem_xhigh, not deprecated
-    "process_high_memory": {"memory"},
+    "process_mem_xxhigh": {"memory"},
     "process_time_short": {"time"},
     "process_time_medium": {"time"},
     "process_time_long": {"time"},
@@ -27,4 +26,5 @@ LEGACY_PROCESS_LABEL_AXES = {
     **dict.fromkeys(["process_single", "process_low", "process_medium", "process_high"], {"cpus", "memory", "time"}),
     "process_long": {"time"},
     "process_low_memory": {"memory"},
+    "process_high_memory": {"memory"},
 }
