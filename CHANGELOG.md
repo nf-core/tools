@@ -41,6 +41,7 @@
 - Let running tasks finish when a task fails on its last retry, instead of terminating the run ([#4506](https://github.com/nf-core/tools/pull/4506))
 - remove double space in branch.yml ([#4595](https://github.com/nf-core/tools/pull/4595))
 - cleanup included components ([#4604](https://github.com/nf-core/tools/pull/4604))
+- Replace the `utils_nextflow_pipeline`, `utils_nfcore_pipeline` and `utils_nfschema_plugin` subworkflows with the nf-core-utils 0.7.0 and nf-schema plugins, collate software versions with `collectVersions()` and build tool citations from the `versions` topic with `citationsOnTheFly()`, and remove `assets/sendmail_template.txt` ([#3870](https://github.com/nf-core/tools/pull/3870))
 - skip `latest-everything` nf-test runs on PRs to `main`/`master` ([#4393](https://github.com/nf-core/tools/pull/4393))
 - retry tasks whose container could not be pulled or started ([#4645](https://github.com/nf-core/tools/pull/4645))
 - Write topic versions as YAML strings, so versions such as `1.20` stay as written; pipeline snapshots need updating, as numeric topic versions are now stored as strings (`1.2` becomes `"1.20"`) ([#4648](https://github.com/nf-core/tools/pull/4648))
