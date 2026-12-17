@@ -60,7 +60,7 @@ class TestModulesCreate(TestModules):
             mock_anaconda_api_calls(rsps, "trim-galore", "0.6.7")
             mock_biocontainers_api_calls(rsps, "trim-galore", "0.6.7")
             module_create = nf_core.modules.create.ModuleCreate(
-                self.pipeline_dir, "trimgalore", "@author", "process_single", True, True, conda_name="trim-galore"
+                self.pipeline_dir, "trimgalore", "@author", "process_cpus_single", True, True, conda_name="trim-galore"
             )
             with requests_cache.disabled():
                 module_create.create()
@@ -78,7 +78,7 @@ class TestModulesCreate(TestModules):
         subtool_main_nf.touch()
         # Use force to skip the module directory check, as 'trimgalore/' exists already
         module_create = nf_core.modules.create.ModuleCreate(
-            self.pipeline_dir, "trimgalore", "@author", "process_single", False, True, conda_name="trim-galore"
+            self.pipeline_dir, "trimgalore", "@author", "process_cpus_single", False, True, conda_name="trim-galore"
         )
         with pytest.raises(UserWarning) as excinfo:
             module_create.create()
@@ -91,7 +91,13 @@ class TestModulesCreate(TestModules):
         tool_main_nf.parent.mkdir(parents=True)
         tool_main_nf.touch()
         module_create = nf_core.modules.create.ModuleCreate(
-            self.pipeline_dir, "trimgalore/sub", "@author", "process_single", False, False, conda_name="trim-galore"
+            self.pipeline_dir,
+            "trimgalore/sub",
+            "@author",
+            "process_cpus_single",
+            False,
+            False,
+            conda_name="trim-galore",
         )
         with pytest.raises(UserWarning) as excinfo:
             module_create.create()
@@ -104,7 +110,13 @@ class TestModulesCreate(TestModules):
             mock_anaconda_api_calls(rsps, "trim-galore", "0.6.7")
             mock_biocontainers_api_calls(rsps, "trim-galore", "0.6.7")
             module_create = nf_core.modules.create.ModuleCreate(
-                self.pipeline_dir, "trimgalore", "@author", "process_single", False, False, conda_name="trim-galore"
+                self.pipeline_dir,
+                "trimgalore",
+                "@author",
+                "process_cpus_single",
+                False,
+                False,
+                conda_name="trim-galore",
             )
             with requests_cache.disabled():
                 module_create.create()
@@ -147,7 +159,7 @@ class TestModulesCreate(TestModules):
             mock_biocontainers_api_calls(rsps, "bpipe", "0.9.13--hdfd78af_0")
             mock_biotools_api_calls(rsps, "bpipe")
             module_create = nf_core.modules.create.ModuleCreate(
-                self.nfcore_modules, "bpipe/test", "@author", "process_single", has_meta=True, force=True
+                self.nfcore_modules, "bpipe/test", "@author", "process_cpus_single", has_meta=True, force=True
             )
             module_create.create()
 
@@ -255,7 +267,7 @@ class TestModulesCreate(TestModules):
             mock_biocontainers_api_calls(rsps, "bpipe", "0.9.13--hdfd78af_0")
             mock_biotools_api_calls(rsps, "bpipe")
             module_create = nf_core.modules.create.ModuleCreate(
-                self.nfcore_modules, "bpipe/test", "@author", "process_single", has_meta=False, force=True
+                self.nfcore_modules, "bpipe/test", "@author", "process_cpus_single", has_meta=False, force=True
             )
             module_create.create()
 
@@ -353,7 +365,7 @@ class TestModulesCreate(TestModules):
         mock_anaconda_package.return_value = {}
         mock_rich_ask.return_value = False  # Don't provide Bioconda package name
         module_create = nf_core.modules.create.ModuleCreate(
-            self.nfcore_modules, "test", "@author", "process_single", has_meta=True, empty_template=False
+            self.nfcore_modules, "test", "@author", "process_cpus_single", has_meta=True, empty_template=False
         )
         module_create.create()
 
@@ -468,7 +480,7 @@ class TestModulesCreate(TestModules):
         mock_anaconda_package.return_value = {}
         mock_rich_ask.return_value = False  # Don't provide Bioconda package name
         module_create = nf_core.modules.create.ModuleCreate(
-            self.nfcore_modules, "test", "@author", "process_single", has_meta=False, empty_template=False
+            self.nfcore_modules, "test", "@author", "process_cpus_single", has_meta=False, empty_template=False
         )
         module_create.create()
 
@@ -567,7 +579,7 @@ class TestModulesCreate(TestModules):
         mock_anaconda_package.return_value = {}
         mock_rich_ask.return_value = False  # Don't provide Bioconda package name
         module_create = nf_core.modules.create.ModuleCreate(
-            self.nfcore_modules, "test", "@author", "process_single", has_meta=True, empty_template=True
+            self.nfcore_modules, "test", "@author", "process_cpus_single", has_meta=True, empty_template=True
         )
         module_create.create()
 
@@ -660,7 +672,7 @@ class TestModulesCreate(TestModules):
         mock_anaconda_package.return_value = {}
         mock_rich_ask.return_value = False  # Don't provide Bioconda package name
         module_create = nf_core.modules.create.ModuleCreate(
-            self.nfcore_modules, "test", "@author", "process_single", has_meta=False, empty_template=True
+            self.nfcore_modules, "test", "@author", "process_cpus_single", has_meta=False, empty_template=True
         )
         module_create.create()
 
