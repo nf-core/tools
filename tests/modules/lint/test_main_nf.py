@@ -1299,6 +1299,18 @@ def test_validate_meta_keys():
     assert "meta.sample" in mock_lint.failed[0][2]
     assert "meta2.custom_field" in mock_lint.failed[0][2]
 
+    # A file called meta.json is not a meta key
+    mock_lint.passed, mock_lint.failed = [], []
+    check_script_section(
+        mock_lint,
+        [
+            """
+    touch ${prefix}/meta.json
+    """
+        ],
+    )
+    assert len(mock_lint.failed) == 0
+
 
 def test_validate_ext_keys():
     """Test validation of ext keys in script"""

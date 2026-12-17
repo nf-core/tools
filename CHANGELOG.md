@@ -21,6 +21,7 @@
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
+- don't report files such as `${prefix}/meta.json` as invalid `meta` keys ([#4681](https://github.com/nf-core/tools/pull/4681))
 - accept axis-decomposed `process_cpus_*`, `process_mem_*` and `process_time_*` labels alongside the legacy combined labels ([#4265](https://github.com/nf-core/tools/pull/4265))
 
 ### Modules
