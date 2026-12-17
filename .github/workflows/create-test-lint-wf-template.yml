@@ -168,7 +168,7 @@ jobs:
       - name: add metro map
         run: |
           mkdir -p my-prefix-testpipeline/docs/images
-          touch my-prefix-testpipeline/docs/images/metro_map.svg
+          touch my-prefix-testpipeline/docs/images/my-prefix-testpipeline_metro_map.svg
           sed -i 's|// diagram|diagram|' my-prefix-testpipeline/nextflow.config
         working-directory: create-test-lint-wf
 
