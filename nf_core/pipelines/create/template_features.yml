@@ -299,6 +299,19 @@ components_modules:
       custom_pipelines: True
       default: true
 
+    co2footprint:
+      skippable_paths: False
+      short_description: "Use nf-co2footprint"
+      description: "Use the nf-co2footprint Nextflow plugin to estimate the carbon footprint of pipeline runs."
+      help_text: |
+        [nf-co2footprint](https://nextflow-io.github.io/nf-co2footprint/) estimates the energy consumption
+        and CO₂ emissions of each task in a pipeline run, based on its resource usage.
+        A trace file, an HTML report and a provenance file are written to the `pipeline_info` directory.
+        Users can improve the estimates by setting their location, data centre PUE and hardware in the `co2footprint` config scope.
+      nfcore_pipelines: True
+      custom_pipelines: True
+      default: true
+
 configurations:
   name: "Configurations"
   features:

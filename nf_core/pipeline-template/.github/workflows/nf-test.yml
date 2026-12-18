@@ -82,7 +82,7 @@ jobs:
           - isMain: true
             NXF_VER: "latest-everything"
         NXF_VER:
-          - "25.10.4"
+          - "26.04.0"
           - "latest-everything"
     env:
       NXF_ANSI_LOG: false
