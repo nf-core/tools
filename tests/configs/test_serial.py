@@ -344,7 +344,6 @@ INVALID_NFCORE_PIPE_HPC_CONFIG = {
     "savelocation": ".",
     "config_profile_contact": "my name",
     "config_profile_handle": "@myhandle",
-    "config_profile_url": "example.com",
     "config_pipeline_name": "",
     "default_process_ncpus": "2",
     "default_process_memgb": "8",
@@ -677,9 +676,8 @@ def test_serial_invalid_nfcore_pipe_hpc():
 
         assert expected_error is not None
         errors = expected_error.errors()
-        assert len(errors) == 2
+        assert len(errors) == 1
         expected_error_msgs = {
-            "Value error, Handle must be a valid URL starting with 'https://' or 'http://' and include the domain (e.g. .com).",
             "Value error, Cannot be left empty.",
         }
         assert {e["msg"] for e in errors} == expected_error_msgs

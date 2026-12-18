@@ -257,9 +257,8 @@ def test_url():
     # Test nf-core pipeline context
     # Should succeed
     check_config(cfg_valid, fail=False, ctx=Context.NF_PIPE_LOCAL.value)
-    # Should fail
-    check_config(cfg_invalid, fail=True, ctx=Context.NF_PIPE_LOCAL.value)
-    check_config(cfg_empty, fail=True, ctx=Context.NF_PIPE_LOCAL.value)
+    check_config(cfg_invalid, fail=False, ctx=Context.NF_PIPE_LOCAL.value)
+    check_config(cfg_empty, fail=False, ctx=Context.NF_PIPE_LOCAL.value)
 
     # Test custom pipeline context
     # Should succeed

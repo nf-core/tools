@@ -55,7 +55,6 @@ PIPE_NFCORE_CONFIG = """\
 params {
     config_profile_contact = 'my name (@myhandle)'
     config_profile_description = 'A cool description'
-    config_profile_url = 'https://example.com'
 }
 process {
     cpus = 2
