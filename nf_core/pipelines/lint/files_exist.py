@@ -120,7 +120,7 @@ def files_exist(self) -> dict[str, list[str]]:
     # NB: Should all be files, not directories
     # List of lists. Passes if any of the files in the sublist are found.
     #: test autodoc
-    pipeline_name = self.nf_config.get("manifest", {}).get("name", "")
+    pipeline_name = self.manifest.name
     if "/" in pipeline_name:
         _, short_name = pipeline_name.split("/")
     else:

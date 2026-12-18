@@ -247,8 +247,8 @@ class ParamsFileBuilder:
             log.error("No schema object found")
             return ""
 
-        pipeline_name = self.schema_obj.pipeline_manifest.get("name", self.pipeline)
-        pipeline_version = self.schema_obj.pipeline_manifest.get("version", "0.0.0")
+        pipeline_name = self.schema_obj.manifest.name or self.pipeline
+        pipeline_version = self.schema_obj.manifest.version or "0.0.0"
 
         # Build the header section
         out = ""

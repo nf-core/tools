@@ -105,10 +105,10 @@ class ROCrate:
         """
 
         # Used in several functions below
-        self.manifest = self.pipeline_obj.nf_config.get("manifest", {})
+        self.manifest = self.pipeline_obj.manifest
 
         # Check that the checkout pipeline version is the same as the requested version
-        if self.version and self.version != self.manifest.get("version"):
+        if self.version and self.version != self.manifest.version:
             # using git checkout to get the requested version
             log.info(f"Checking out pipeline version {self.version}")
             if self.pipeline_obj.repo is None:
@@ -119,14 +119,14 @@ class ROCrate:
                 self.pipeline_obj = Pipeline(self.pipeline_dir)
                 self.pipeline_obj._load()
                 # Refresh the manifest
-                self.manifest = self.pipeline_obj.nf_config.get("manifest", {})
+                self.manifest = self.pipeline_obj.manifest
             except InvalidGitRepositoryError:
                 log.error(f"Could not find a git repository in {self.pipeline_dir}")
                 sys.exit(1)
             except GitCommandError:
                 log.error(f"Could not checkout version {self.version}")
                 sys.exit(1)
-        self.version = self.manifest.get("version", "")
+        self.version = self.manifest.version
         self.make_workflow_rocrate()
 
         # Save just the JSON metadata file
@@ -171,10 +171,10 @@ class ROCrate:
         self.crate = custom_make_crate(
             self.pipeline_dir,
             self.pipeline_dir / "main.nf",
-            self.manifest.get("homePage", ""),
-            self.manifest.get("name", ""),
-            self.manifest.get("version", ""),
-            self.manifest.get("nextflowVersion", ""),
+            self.manifest.home_page,
+            self.manifest.name,
+            self.manifest.version,
+            self.manifest.nextflow_version,
             diagram=diagram,
         )
 
@@ -198,10 +198,14 @@ class ROCrate:
         except FileNotFoundError:
             log.error(f"Could not find LICENSE file in {self.pipeline_dir}")
 
-        self.org_website = (self.manifest.get("docsUrl") or "https://nf-co.re").rstrip("/")
-        org_name = self.manifest.get("organization") or "nf-core"
+        self.org_website = self.manifest.docs_url.rstrip("/")
         self.crate.add_jsonld(
-            {"@id": self.org_website, "@type": "Organization", "name": org_name, "url": self.org_website}
+            {
+                "@id": self.org_website,
+                "@type": "Organization",
+                "name": self.manifest.organization,
+                "url": self.org_website,
+            }
         )
 
         # Set metadata for main entity file
@@ -303,9 +307,9 @@ class ROCrate:
         Add workflow authors to the crate
         """
         contributors = []
-        if self.manifest.get("contributors"):
+        if self.manifest.contributors:
             contributors = self.parse_manifest_contributors()
-        if not contributors and self.manifest.get("author"):
+        if not contributors and self.manifest.author:
             if self.pipeline_obj.repo:
                 contributors = self.parse_manifest_authors()
             else:
@@ -380,7 +384,7 @@ class ROCrate:
 
     def parse_manifest_authors(self) -> list:
         # parse manifest.author"
-        authors = [a.strip() for a in self.manifest.get("author", "").split(",")]
+        authors = [a.strip() for a in self.manifest.author.split(",")]
         # remove duplicates
         authors = list(set(authors))
         log.debug(f"Authors: {authors}")
@@ -435,7 +439,7 @@ class ROCrate:
     def parse_manifest_contributors(self) -> list:
         field_names = ["name", "affiliation", "github", "contribution", "orcid", "email"]
         # Grab the contributor list directly from the nested config (already a list[dict])
-        contributors = self.manifest.get("contributors", [])
+        contributors = self.manifest.contributors
         log.debug(f"manifest.contributors: {contributors}")
         if not isinstance(contributors, list):
             log.error(

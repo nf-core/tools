@@ -20,6 +20,7 @@ import nf_core.pipelines.create.create
 import nf_core.utils
 from nf_core.github_api import gh_api
 from nf_core.pipelines.lint_utils import dump_yaml_with_prettier
+from nf_core.pydantic_models import NextflowManifest
 
 log = logging.getLogger(__name__)
 
@@ -319,7 +320,9 @@ class PipelineSync:
                 from_config_file=True,
                 no_git=True,
                 force=True,
-                default_branch=self.wf_config.get("manifest", {}).get("defaultBranch") or "master",
+                # None lets PipelineCreate fall back to the git config, then "master"
+                default_branch=NextflowManifest.model_validate(self.wf_config.get("manifest", {})).default_branch
+                or None,
             )
             pipeline_create_obj.init_pipeline()
 

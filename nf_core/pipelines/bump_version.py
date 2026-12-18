@@ -26,8 +26,7 @@ def bump_pipeline_version(pipeline_obj: Pipeline, new_version: str) -> None:
         new_version (str): The new version tag for the pipeline. Semantic versioning only.
     """
 
-    manifest = pipeline_obj.nf_config.get("manifest", {})
-    current_version = manifest.get("version", "") or ""
+    current_version = pipeline_obj.manifest.version
     if new_version.startswith("v"):
         log.warning("Stripping leading 'v' from new version number")
         new_version = new_version[1:]
@@ -99,7 +98,7 @@ def bump_pipeline_version(pipeline_obj: Pipeline, new_version: str) -> None:
         yaml_key=["report_comment"],
     )
     # nf-test snap files
-    pipeline_name = manifest.get("name", "")
+    pipeline_name = pipeline_obj.manifest.name
     snap_files = [f.relative_to(pipeline_obj.wf_path) for f in pipeline_obj.wf_path.glob("tests/pipeline/*.snap")]
     for snap_file in snap_files:
         update_file_version(
@@ -169,8 +168,7 @@ def bump_nextflow_version(pipeline_obj: Pipeline, new_version: str) -> None:
         new_version (str): The new version tag for the required Nextflow version.
     """
 
-    manifest = pipeline_obj.nf_config.get("manifest", {})
-    current_version = manifest.get("nextflowVersion", "") or ""
+    current_version = pipeline_obj.manifest.nextflow_version
     current_version = re.sub(r"^[^0-9\.]*", "", current_version)
     new_version = re.sub(r"^[^0-9\.]*", "", new_version)
     if not current_version:

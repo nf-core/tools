@@ -19,7 +19,7 @@ class TestLintFilesExist(TestLint):
         Path(self.new_pipeline, "CHANGELOG.md").unlink()
 
         assert self.lint_obj._load()
-        self.lint_obj.nf_config["manifest"]["name"] = "nf-core/testpipeline"
+        self.lint_obj.manifest.name = "nf-core/testpipeline"
 
         results = self.lint_obj.files_exist()
         assert "File not found: `CHANGELOG.md`" in results["failed"]

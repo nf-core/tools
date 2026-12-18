@@ -300,6 +300,17 @@ class TestModules(TestPipelines):
         assert (pipeline_path / "main.nf").resolve() in formatted
         assert ignored_file.resolve() not in formatted
 
+    def test_make_template_pipeline_default_branch(self):
+        """Use manifest.defaultBranch if set, otherwise let PipelineCreate read it from the git config"""
+        psync = nf_core.pipelines.sync.PipelineSync(self.pipeline_dir)
+        psync.inspect_sync_dir()
+        psync.get_wf_config()
+        for manifest_branch, expected in [("main", "main"), (None, None)]:
+            psync.wf_config["manifest"]["defaultBranch"] = manifest_branch
+            with mock.patch("nf_core.pipelines.create.create.PipelineCreate") as mock_create:
+                psync.make_template_pipeline()
+            assert mock_create.call_args.kwargs["default_branch"] == expected
+
     def test_commit_template_changes_nochanges(self):
         """Try to commit the TEMPLATE branch, but no changes were made"""
         # Check out the TEMPLATE branch but skip making the new template etc.

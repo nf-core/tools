@@ -13,7 +13,9 @@ import rocrate.rocrate
 from git import Repo
 
 import nf_core.pipelines.rocrate
+import nf_core.utils
 from nf_core.pipelines.bump_version import bump_pipeline_version
+from nf_core.pydantic_models import NextflowManifest
 
 from ..test_pipelines import TestPipelines
 from ..utils import MockResponse
@@ -53,7 +55,7 @@ class TestROCrate(TestPipelines):
         self.pipeline_obj = nf_core.utils.Pipeline(self.pipeline_dir)
         self.pipeline_obj._load()
         self.rocrate_obj = nf_core.pipelines.rocrate.ROCrate(self.pipeline_dir)
-        self.rocrate_obj.manifest = self.pipeline_obj.nf_config.get("manifest", {})
+        self.rocrate_obj.manifest = self.pipeline_obj.manifest
 
     def _commit_main_nf_change(self, author_name: str, email: str, message: str) -> None:
         repo = Repo(self.pipeline_dir)
@@ -305,7 +307,7 @@ class TestROCrate(TestPipelines):
 
         with self.assertLogs("nf_core.pipelines.rocrate", level="ERROR") as logs:
             # Pretend contributors could not be parsed
-            self.rocrate_obj.manifest = {"contributors": None}
+            self.rocrate_obj.manifest = NextflowManifest(contributors=None)
             assert self.rocrate_obj.parse_manifest_contributors() == []
 
         self.assertIn("Could not parse `manifest.contributors`", "\n".join(logs.output))
