@@ -54,7 +54,7 @@ def create_modules_repo_dummy(tmp_dir):
         mock_biotools_api_calls(rsps, "bpipe")
         # bpipe is a valid package on bioconda that is very unlikely to ever be added to nf-core/modules
         module_create = nf_core.modules.create.ModuleCreate(
-            root_dir, "bpipe/test", "@author", "process_single", True, False
+            root_dir, "bpipe/test", "@author", "process_cpus_single", True, False
         )
         with requests_cache.disabled():
             assert module_create.create()
