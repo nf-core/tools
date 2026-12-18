@@ -46,6 +46,7 @@
 - Write topic versions as YAML strings, so versions such as `1.20` stay as written; pipeline snapshots need updating, as numeric topic versions are now stored as strings (`1.2` becomes `"1.20"`) ([#4648](https://github.com/nf-core/tools/pull/4648))
 - add axis-decomposed `process_cpus_{single,low,medium,high}`, `process_mem_{xlow,low,medium,high,xhigh,xxhigh}` and `process_time_{short,medium,long}` labels to `base.config`; legacy combined labels remain in place pending deprecation ([#4265](https://github.com/nf-core/tools/pull/4265))
 - Bump the minimum Nextflow version to `26.04.0` ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
+- Add the [nf-co2footprint](https://nextflow-io.github.io/nf-co2footprint/) plugin as a new `co2footprint` template feature ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
 
 ## v4.2.2 - [Metropolitan Mouse Patch 2](https://github.com/nf-core/tools/releases/tag/4.2.2) - [2026-11-12]
 
