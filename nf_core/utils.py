@@ -914,7 +914,7 @@ def get_biocontainer_tag(package, version):
                 # Obtain common builds from Docker and Singularity images
                 common_keys = list(all_docker.keys() & all_singularity.keys())
                 current_date = None
-                docker_image_name = docker_image["image_name"].lstrip("quay.io/") if docker_image is not None else None
+                docker_image_name = None
                 for k in common_keys:
                     # Get the most recent common image
                     date = max(all_docker[k]["date"], all_docker[k]["date"])
@@ -922,7 +922,7 @@ def get_biocontainer_tag(package, version):
                         docker_image = all_docker[k]["image"]
                         singularity_image = all_singularity[k]["image"]
                         current_date = date
-                        docker_image_name = docker_image["image_name"].lstrip("quay.io/")
+                        docker_image_name = docker_image["image_name"].removeprefix("quay.io/")
                 if singularity_image is None:
                     raise LookupError(f"Could not find singularity container for {package}")
                 return docker_image_name, singularity_image["image_name"]

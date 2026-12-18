@@ -58,6 +58,33 @@ def test_strip_ansi_codes():
     assert stripped == "ls examplefile.zip"
 
 
+@pytest.mark.parametrize(
+    ("raw_docker_image", "expected_docker_image"),
+    [
+        ("quay.io/biocontainers/fastqc:0.12.1--hdfd78af_0", "biocontainers/fastqc:0.12.1--hdfd78af_0"),
+        ("quay.io/qiime2/core:2024.2", "qiime2/core:2024.2"),
+        ("quay.io/ubuntu/ubuntu:22.04", "ubuntu/ubuntu:22.04"),
+        ("quay.io/anndata/anndata:0.9", "anndata/anndata:0.9"),
+        ("ubuntu/ubuntu:22.04", "ubuntu/ubuntu:22.04"),
+    ],
+)
+def test_get_biocontainer_tag_strips_quay_prefix_only(raw_docker_image, expected_docker_image):
+    """Strip only the literal 'quay.io/' prefix, not individual leading characters."""
+    singularity_image = f"https://depot.galaxyproject.org/singularity/{expected_docker_image}"
+    mock_response = mock.Mock(status_code=200)
+    mock_response.json.return_value = {
+        "images": [
+            {"image_type": "Docker", "image_name": raw_docker_image, "updated": "2024-01-01T00:00:00Z"},
+            {"image_type": "Singularity", "image_name": singularity_image, "updated": "2024-01-01T00:00:00Z"},
+        ]
+    }
+    with mock.patch("requests.get", return_value=mock_response):
+        docker_image, returned_singularity = nf_core.utils.get_biocontainer_tag("pkg", "1.0")
+
+    assert docker_image == expected_docker_image
+    assert returned_singularity == singularity_image
+
+
 class TestUtils(TestPipelines):
     """Class for utils tests"""
 
