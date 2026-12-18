@@ -128,7 +128,6 @@ VALID_NFCORE_PIPE_HPC_CONFIG = {
     "savelocation": ".",
     "config_profile_contact": "my name",
     "config_profile_handle": "@myhandle",
-    "config_profile_url": "https://example.com",
     "config_pipeline_name": "rnaseq",
     "default_process_ncpus": "2",
     "default_process_memgb": "8",
