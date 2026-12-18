@@ -115,7 +115,7 @@ jobs:
       - name: Install Nextflow
         uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71 # v3
         with:
-          version: "25.10.4"
+          version: "26.04.0"
 
       - name: Run synchronisation
         id: sync
