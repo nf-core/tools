@@ -21,6 +21,9 @@ PROCESS_LABEL_AXES = {
     "process_time_medium": {"time"},
     "process_time_long": {"time"},
 }
+# Other standard labels defined in base.config. These may be combined with a
+# resource label, but do not replace one.
+STANDARD_PROCESS_LABELS = {"error_ignore", "error_retry", "process_gpu"}
 # Deprecated combined labels, kept in base.config for backwards compatibility
 LEGACY_PROCESS_LABEL_AXES = {
     **dict.fromkeys(["process_single", "process_low", "process_medium", "process_high"], {"cpus", "memory", "time"}),
