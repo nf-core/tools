@@ -104,6 +104,19 @@ def test_process_name_format(process_name, component_name, passed, warned, faile
         ("label process_extra_label\nlabel process_extra_label\ncpus 12", 0, 3, 0),
         # No label found
         ("cpus 12", 0, 1, 0),
+        # Standard non-resource labels from the pipeline template
+        ("label 'process_cpus_high'\nlabel 'error_retry'\ncpus 12", 1, 0, 0),
+        ("label 'process_cpus_high'\nlabel 'error_ignore'\ncpus 12", 1, 0, 0),
+        ("label 'process_cpus_high'\nlabel 'process_gpu'\ncpus 12", 1, 0, 0),
+        ("label 'process_cpus_high'\nlabel 'error_retry'\nlabel 'process_gpu'\ncpus 12", 1, 0, 0),
+        # Standard non-resource label without a resource label
+        ("label 'error_retry'\ncpus 12", 0, 1, 0),
+        # Legacy label with a standard non-resource label: deprecation warning only
+        ("label 'process_low'\nlabel 'error_retry'\ncpus 12", 0, 1, 0),
+        # Standard labels with a non-standard label
+        ("label 'process_cpus_high'\nlabel 'error_retry'\nlabel 'process_extra_label'\ncpus 12", 1, 1, 0),
+        # Duplicate standard non-resource labels
+        ("label 'process_cpus_high'\nlabel 'error_retry'\nlabel 'error_retry'\ncpus 12", 1, 1, 0),
     ],
 )
 def test_process_labels(content, passed, warned, failed):

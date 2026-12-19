@@ -8,7 +8,7 @@ import re
 from rich.progress import Progress
 
 from nf_core.components.components_differ import ComponentsDiffer
-from nf_core.components.constants import LEGACY_PROCESS_LABEL_AXES, PROCESS_LABEL_AXES
+from nf_core.components.constants import LEGACY_PROCESS_LABEL_AXES, PROCESS_LABEL_AXES, STANDARD_PROCESS_LABELS
 from nf_core.components.nfcore_component import NFCoreComponent
 from nf_core.modules.lint.meta_yml import _load_skip_nf_test_sets
 
@@ -665,7 +665,7 @@ def check_process_labels(module, lines):
             good_labels.append(label)
         elif label in LEGACY_PROCESS_LABEL_AXES:
             legacy_labels.append(label)
-        else:
+        elif label not in STANDARD_PROCESS_LABELS:
             bad_labels.append(label)
     if legacy_labels:
         module.warned.append(
