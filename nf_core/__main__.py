@@ -1155,13 +1155,24 @@ def command_modules_update(
     help=r"Pipeline directory. [dim]\[default: current working directory][/]",
 )
 @click.option("-r", "--remove", is_flag=True, default=False, help="Remove an existent patch file and regenerate it.")
-def command_modules_patch(ctx, tool, directory, remove):
+@click.option(
+    "-f", "--force", is_flag=True, default=False, help="Regenerate or remove an existing patch file without asking."
+)
+@click.option(
+    "-a",
+    "--all",
+    "patch_all",
+    is_flag=True,
+    default=False,
+    help="Patch all modules installed in the pipeline that have local changes.",
+)
+def command_modules_patch(ctx, tool, directory, remove, force, patch_all):
     """
     Create a patch file for minor changes in a module
     """
     from nf_core.commands_modules import modules_patch
 
-    modules_patch(ctx, tool, directory, remove)
+    modules_patch(ctx, tool, directory, remove, force, patch_all)
 
 
 # nf-core modules remove
@@ -1941,7 +1952,18 @@ def command_subworkflows_install(ctx, subworkflow, directory, prompt, force, sha
     help=r"Pipeline directory. [dim]\[default: current working directory][/]",
 )
 @click.option("-r", "--remove", is_flag=True, default=False, help="Remove an existent patch file and regenerate it.")
-def subworkflows_patch(ctx, subworkflow, directory, remove):
+@click.option(
+    "-f", "--force", is_flag=True, default=False, help="Regenerate or remove an existing patch file without asking."
+)
+@click.option(
+    "-a",
+    "--all",
+    "patch_all",
+    is_flag=True,
+    default=False,
+    help="Patch all subworkflows installed in the pipeline that have local changes.",
+)
+def subworkflows_patch(ctx, subworkflow, directory, remove, force, patch_all):
     """
     Create a patch file for minor changes in a subworkflow
 
@@ -1958,9 +1980,11 @@ def subworkflows_patch(ctx, subworkflow, directory, remove):
             ctx.obj["modules_repo_no_pull"],
         )
         if remove:
-            subworkflow_patch.remove(subworkflow)
+            if patch_all:
+                raise UserWarning("The '--all' flag can't be used with '--remove'.")
+            subworkflow_patch.remove(subworkflow, force=force)
         else:
-            subworkflow_patch.patch(subworkflow)
+            subworkflow_patch.patch(subworkflow, force=force, patch_all=patch_all)
     except (UserWarning, LookupError) as e:
         log.error(e)
         sys.exit(1)

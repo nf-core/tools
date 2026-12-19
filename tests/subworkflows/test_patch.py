@@ -307,3 +307,38 @@ class TestSubworkflowsPatch(TestSubworkflows):
             patch_obj.remove("bam_sort_stats_samtools")
         # Check that the diff file has been removed
         assert not (subworkflow_path / "bam_sort_stats_samtools.diff").exists()
+
+    def test_create_patch_all(self):
+        """Test patching all subworkflows, which only patches the changed one"""
+        self.setup_patch(self.pipeline_dir, True)
+
+        patch_obj = nf_core.subworkflows.SubworkflowPatch(self.pipeline_dir, GITLAB_URL, GITLAB_SUBWORKFLOWS_BRANCH)
+        patch_obj.no_prompts = True
+        patch_obj.patch(patch_all=True)
+
+        subworkflows_path = Path(self.pipeline_dir, "subworkflows", GITLAB_REPO)
+        assert (subworkflows_path / "bam_sort_stats_samtools" / "bam_sort_stats_samtools.diff").exists()
+        # The nested subworkflow is installed too but has no local changes
+        assert (subworkflows_path / "bam_stats_samtools").exists()
+        assert not (subworkflows_path / "bam_stats_samtools" / "bam_stats_samtools.diff").exists()
+
+    def test_create_patch_all_force(self):
+        """Test regenerating all existing patches without a prompt"""
+        self.setup_patch(self.pipeline_dir, True)
+
+        patch_obj = nf_core.subworkflows.SubworkflowPatch(self.pipeline_dir, GITLAB_URL, GITLAB_SUBWORKFLOWS_BRANCH)
+        patch_obj.patch("bam_sort_stats_samtools")
+
+        subworkflow_path = Path(self.pipeline_dir, "subworkflows", GITLAB_REPO, "bam_sort_stats_samtools")
+        main_nf = subworkflow_path / "main.nf"
+        main_nf.write_text("// a second local change\n" + main_nf.read_text())
+
+        patch_obj.no_prompts = True
+        with pytest.raises(UserWarning, match="Could not patch 1 subworkflows"):
+            patch_obj.patch(patch_all=True)
+
+        patch_obj.patch(patch_all=True, force=True)
+        with open(subworkflow_path / "bam_sort_stats_samtools.diff") as fh:
+            patch_lines = fh.readlines()
+        assert "-    ch_fasta // channel: [ fasta ]\n" in patch_lines
+        assert "+// a second local change\n" in patch_lines

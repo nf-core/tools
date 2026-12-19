@@ -32,6 +32,7 @@
 - speed up installing and updating modules and subworkflows by reading files from git instead of checking out old commits ([#4633](https://github.com/nf-core/tools/pull/4633))
 - Mark a missing final newline in module and subworkflow patches, so patches that reach the end of such a file apply again ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
 - Mark a missing final newline in module and subworkflow patches, so patches that reach the end of such a file apply again ([#4643](https://github.com/nf-core/tools/pull/4643))
+- Add `--force` and `--all` to `nf-core modules patch` and `nf-core subworkflows patch` ([#4689](https://github.com/nf-core/tools/pull/4689))
 
 ### Template
 
