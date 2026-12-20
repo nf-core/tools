@@ -11,6 +11,7 @@ name: Post PR comment
 #   pr_number.txt  - the pull request number
 #   header.txt     - sticky-comment identifier (keeps comment types separate)
 #   comment.md     - the Markdown body (omit the file to post nothing)
+#   only_update    - optional; if present, only update an existing comment and never add a new one
 
 on:
   workflow_run:
@@ -69,6 +70,11 @@ jobs:
 
           echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
           echo "header=$header" >> "$GITHUB_OUTPUT"
+          if [ -f pr-comment/only_update ]; then
+            echo "only_update=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "only_update=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "post=true" >> "$GITHUB_OUTPUT"
           echo "Will post comment to PR #${pr_number}."
 
@@ -79,4 +85,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           number: ${{ steps.meta.outputs.pr_number }}
           header: ${{ steps.meta.outputs.header }}
+          only_update: ${{ steps.meta.outputs.only_update }}
           path: pr-comment/comment.md{%- endraw %}
