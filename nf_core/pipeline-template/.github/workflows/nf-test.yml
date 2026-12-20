@@ -180,6 +180,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NF_TEST_RESULT: ${{ needs.nf-test.result }}
         run: |
           mkdir -p pr-comment
           echo "$PR_NUMBER" > pr-comment/pr_number.txt
@@ -196,6 +197,14 @@ jobs:
               echo ""
               echo "See the [full run](${RUN_URL}) for details."
             } > pr-comment/comment.md
+          elif [ "$NF_TEST_RESULT" = "success" ]; then
+            # Replace a failure comment from an earlier run or attempt, but don't add one to PRs without it
+            {
+              echo "## ✅ nf-test passed with latest Nextflow version"
+              echo ""
+              echo "See the [full run](${RUN_URL}) for details."
+            } > pr-comment/comment.md
+            touch pr-comment/only_update
           fi
 
       - name: Upload PR comment artifact
