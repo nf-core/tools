@@ -16,6 +16,7 @@
 - don't run `nextflow config` when loading the `.nf-core.yml` of a non-pipeline repository ([#4632](https://github.com/nf-core/tools/pull/4632))
 - add open source support section to readme ([#4656](https://github.com/nf-core/tools/pull/4656))
 - switch from dockerhub to github container registry for the nf-core/tools image ([#4683](https://github.com/nf-core/tools/pull/4683))
+- Write the RO-Crate `dateModified` and the release `dateCreated` in UTC, as their `Z` suffix says ([#4691](https://github.com/nf-core/tools/pull/4691))
 
 ### Linting
 
