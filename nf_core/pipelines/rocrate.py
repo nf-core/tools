@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import requests
@@ -234,9 +234,7 @@ class ROCrate:
         )
         # add dateCreated and dateModified, based on the current data
         self.crate.mainEntity.append_to("dateCreated", self.crate.root_dataset.get("dateCreated", ""), compact=True)
-        self.crate.mainEntity.append_to(
-            "dateModified", str(datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")), compact=True
-        )
+        self.crate.mainEntity.append_to("dateModified", datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), compact=True)
         self.crate.mainEntity.append_to("sdPublisher", {"@id": self.org_website}, compact=True)
         # Expected URL for the documentation of this pipeline and version
         url = "/".join((self.org_website, pipeline_short_name, "dev" if self.version.endswith("dev") else self.version))
@@ -294,7 +292,7 @@ class ROCrate:
                         if tag.commit.hexsha == self.pipeline_obj.repo.head.commit.hexsha:
                             self.crate.mainEntity.append_to(
                                 "dateCreated",
-                                tag.commit.committed_datetime.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                tag.commit.committed_datetime.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                                 compact=True,
                             )
 
