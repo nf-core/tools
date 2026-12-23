@@ -44,6 +44,7 @@ def files_unchanged(self) -> dict[str, list[str] | bool]:
 
         .gitignore
         .prettierignore
+        AGENTS.md
 
 
     .. tip:: You can configure the ``nf-core pipelines lint`` tests to ignore any of these checks by setting
@@ -103,7 +104,7 @@ def files_unchanged(self) -> dict[str, list[str] | bool]:
         [Path("docs", "README.md")],
     ]
     files_partial = [
-        [Path(".gitignore"), Path(".prettierignore")],
+        [Path(".gitignore"), Path(".prettierignore"), Path("AGENTS.md")],
     ]
 
     # Determine the author names to use for the template, preferring contributors over the legacy author field
