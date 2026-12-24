@@ -442,6 +442,8 @@ class ComponentsDiffer:
             while i < n:
                 if org_lines[j] == file_lines[i : i + m]:
                     patch_indices[j] = (i, i + m)
+                    # The next hunk must start after the range already matched.
+                    i += m
                     j += 1
                     break
                 else:
