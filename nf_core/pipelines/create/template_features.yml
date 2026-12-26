@@ -293,6 +293,7 @@ components_modules:
           - "nextflow_schema.json"
         schema_params: False
         schema_lint: False
+        schema_references: False
         schema_description: False
         nextflow_config: False
       nfcore_pipelines: True
