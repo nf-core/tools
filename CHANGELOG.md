@@ -16,6 +16,7 @@
 - don't run `nextflow config` when loading the `.nf-core.yml` of a non-pipeline repository ([#4632](https://github.com/nf-core/tools/pull/4632))
 - add open source support section to readme ([#4656](https://github.com/nf-core/tools/pull/4656))
 - switch from dockerhub to github container registry for the nf-core/tools image ([#4683](https://github.com/nf-core/tools/pull/4683))
+- Don't say hidden parameters are left out of the `nf-core pipelines create-params-file` output when `--show-hidden` is used ([#4697](https://github.com/nf-core/tools/pull/4697))
 
 ### Linting
 

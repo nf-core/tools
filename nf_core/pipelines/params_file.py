@@ -164,7 +164,7 @@ class ParamsFileBuilder:
             out += _print_wrapped(description, mode="none")
 
         out += "\n"
-        if len(hidden_props) > 0:
+        if hidden_props and not show_hidden:
             out += _print_wrapped(f"({len(hidden_props)} hidden parameters are not shown)", mode="none")
             out += "\n\n"
 

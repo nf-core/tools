@@ -117,5 +117,6 @@ def test_build_template_ungrouped(tmp_path, schema_uri, defs, plugin, grouped, s
     if show_hidden:
         expected["hidden_count"] = 2
     assert parameters == expected
+    assert ("hidden parameters are not shown" in content) is not show_hidden
     assert "Input samplesheet" in content
     assert "Required" in content
