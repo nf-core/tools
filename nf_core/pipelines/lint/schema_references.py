@@ -10,8 +10,8 @@ from nf_core.utils import get_wf_files
 log = logging.getLogger(__name__)
 
 PIPELINE_SCHEMA = "nextflow_schema.json"
-# Schemas that aren't the pipeline's own: installed nf-core components, and tests
-EXCLUDED_DIRS = (("modules",), ("subworkflows", "nf-core"), ("tests",))
+# Schemas that aren't the pipeline's own: installed nf-core components. Test fixtures in any `tests/` are skipped too
+EXCLUDED_DIRS = (("modules",), ("subworkflows", "nf-core"))
 
 
 def _find_schema_references(node: Any, name: str = "") -> Iterator[tuple[str, str]]:
@@ -64,7 +64,7 @@ def schema_references(self) -> dict[str, list[str]]:
 
     Links are followed from ``nextflow_schema.json`` and from the schemas it links to.
     A JSON schema is a JSON file whose ``$schema`` is a JSON Schema meta-schema (``json-schema.org``).
-    Schemas in ``modules/``, ``subworkflows/nf-core/`` and ``tests/`` are not checked.
+    Schemas in ``modules/``, ``subworkflows/nf-core/`` and any ``tests/`` directory are not checked.
 
     * Failure: If a JSON schema in the pipeline is not linked with ``schema``.
       Link it from the parameter it validates, or delete it if the pipeline doesn't use it.
@@ -96,39 +96,33 @@ def schema_references(self) -> dict[str, list[str]]:
     ignore_files = {posixpath.normpath(f) for f in config} if isinstance(config, list) else set()
 
     # Follow the `schema` links from the pipeline schema, then from each schema it links to
-    linked: set[str] = set()
-    checked: set[str] = set()
+    linked = {PIPELINE_SCHEMA}
     parse_failed = False
     to_check = [PIPELINE_SCHEMA]
     while to_check:
         schema_file = to_check.pop()
-        if schema_file in checked:
-            continue
-        checked.add(schema_file)
         try:
             schema = json.loads((wf_path / schema_file).read_text())
-        except json.JSONDecodeError as e:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
             failed.append(f"Could not parse `{schema_file}`: {e}")
             parse_failed = True
             continue
 
         for name, ref in _find_schema_references(schema):
-            is_absolute = ref.startswith("/") or Path(ref).is_absolute()
-            if is_absolute:
+            target = _resolve_reference(wf_path, schema_file, ref.lstrip("/"))
+            if ref.startswith("/") or Path(ref).is_absolute():
                 failed.append(
                     f"`{name}` in `{schema_file}` links to a schema with an absolute path: `{ref}`. "
                     f"Use a path relative to the pipeline root, e.g. `{ref.lstrip('/')}`"
                 )
-            # Follow an absolute link too, so that its schema isn't reported again as unlinked
-            target = _resolve_reference(wf_path, schema_file, ref.lstrip("/"))
-            if target is None:
-                if not is_absolute:
-                    failed.append(f"`{name}` in `{schema_file}` links to a schema that doesn't exist: `{ref}`")
-                continue
-            linked.add(target)
-            to_check.append(target)
-            if not is_absolute:
+            elif target is None:
+                failed.append(f"`{name}` in `{schema_file}` links to a schema that doesn't exist: `{ref}`")
+            else:
                 passed.append(f"`{name}` in `{schema_file}` links to `{target}`")
+            # Follow an absolute link too, so that its schema isn't reported again as unlinked
+            if target is not None and target not in linked:
+                linked.add(target)
+                to_check.append(target)
 
     # Without every link, the schemas it links to would be reported as unlinked
     if parse_failed:
@@ -139,9 +133,9 @@ def schema_references(self) -> dict[str, list[str]]:
         file = rel_path.as_posix()
         if (
             path.suffix != ".json"
-            or file == PIPELINE_SCHEMA
             or file in linked
             or any(rel_path.parts[: len(d)] == d for d in EXCLUDED_DIRS)
+            or "tests" in rel_path.parts[:-1]
             or not _is_json_schema(path)
         ):
             continue

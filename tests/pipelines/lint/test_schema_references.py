@@ -92,6 +92,18 @@ class TestLintSchemaReferences(TestLint):
         assert len(result["failed"]) == 1
         assert "`contrasts` in `nextflow_schema.json` links to a schema that doesn't exist" in result["failed"][0]
 
+    def test_schema_in_nested_tests_dir(self):
+        self._write_json("subworkflows/local/utils/tests/nextflow_schema.json", JSON_SCHEMA)
+        result = self._lint()
+        assert result["failed"] == []
+
+    def test_link_to_binary_file(self):
+        (self.new_pipeline / "assets" / "samplesheet.xlsx").write_bytes(b"\x80\x81\xff")
+        self._params()["contrasts"] = {"type": "string", "schema": "assets/samplesheet.xlsx"}
+        result = self._lint()
+        assert len(result["failed"]) == 1
+        assert result["failed"][0].startswith("Could not parse `assets/samplesheet.xlsx`")
+
     def test_param_called_schema(self):
         self._params()["schema"] = {"type": "string"}
         result = self._lint()
