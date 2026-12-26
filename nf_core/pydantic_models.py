@@ -122,8 +122,8 @@ class NFCoreYamlLintConfig(BaseModel):
     """ Lint nextflow_schema.json file"""
     schema_params: bool | None = None
     """ Lint schema for all params """
-    schema_references: bool | None = None
-    """ Lint the `schema` links in nextflow_schema.json """
+    schema_references: bool | list[str] | None = None
+    """ List of JSON schema files that don't have to be linked from nextflow_schema.json """
     system_exit: bool | None = None
     """ Lint for System.exit calls in groovy/nextflow code """
     schema_description: bool | None = None

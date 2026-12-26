@@ -1,8 +1,11 @@
 import json
 
 import nf_core.pipelines.lint
+from nf_core.utils import NFCoreYamlLintConfig
 
 from ..test_lint import TestLint
+
+JSON_SCHEMA = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "array"}
 
 
 class TestLintSchemaReferences(TestLint):
@@ -12,52 +15,95 @@ class TestLintSchemaReferences(TestLint):
         self.schema_path = self.new_pipeline / "nextflow_schema.json"
         self.schema = json.loads(self.schema_path.read_text())
 
-    def _input_param(self) -> dict:
-        return self.schema["$defs"]["input_output_options"]["properties"]["input"]
+    def _params(self) -> dict:
+        return self.schema["$defs"]["input_output_options"]["properties"]
 
-    def _lint(self) -> dict[str, list[str]]:
+    def _write_json(self, path: str, data: dict) -> None:
+        (self.new_pipeline / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.new_pipeline / path).write_text(json.dumps(data, indent=4))
+
+    def _lint(self, lint_config: NFCoreYamlLintConfig | None = None) -> dict[str, list[str]]:
         self.schema_path.write_text(json.dumps(self.schema, indent=4))
         lint_obj = nf_core.pipelines.lint.PipelineLint(self.new_pipeline)
+        if lint_config is not None:
+            lint_obj.lint_config = lint_config
         return lint_obj.schema_references()
 
     def test_template_passes(self):
         result = self._lint()
         assert result["failed"] == []
-        assert "`assets/schema_input.json` is linked from `nextflow_schema.json`" in result["passed"]
+        assert "`input` in `nextflow_schema.json` links to `assets/schema_input.json`" in result["passed"]
 
     def test_unlinked_samplesheet_schema(self):
-        del self._input_param()["schema"]
+        del self._params()["input"]["schema"]
         result = self._lint()
         assert len(result["failed"]) == 1
-        assert "`assets/schema_input.json` is not linked" in result["failed"][0]
+        assert result["failed"][0].startswith("`assets/schema_input.json` is not linked")
 
-    def test_unlinked_but_no_samplesheet_schema(self):
-        del self._input_param()["schema"]
+    def test_unlinked_schema_removed(self):
+        del self._params()["input"]["schema"]
         (self.new_pipeline / "assets" / "schema_input.json").unlink()
         result = self._lint()
         assert result["failed"] == []
 
+    def test_unlinked_other_schema(self):
+        self._write_json("assets/schema_contrasts.json", JSON_SCHEMA)
+        result = self._lint()
+        assert len(result["failed"]) == 1
+        assert result["failed"][0].startswith("`assets/schema_contrasts.json` is not linked")
+
+    def test_linked_other_schema(self):
+        self._write_json("assets/schema_contrasts.json", JSON_SCHEMA)
+        self._params()["contrasts"] = {"type": "string", "schema": "assets/schema_contrasts.json"}
+        result = self._lint()
+        assert result["failed"] == []
+
+    def test_unlinked_schema_ignored_in_config(self):
+        self._write_json("assets/schema_input_genome.json", JSON_SCHEMA)
+        result = self._lint(NFCoreYamlLintConfig(schema_references=["assets/schema_input_genome.json"]))
+        assert result["failed"] == []
+        assert result["ignored"] == ["`assets/schema_input_genome.json` is not linked from `nextflow_schema.json`"]
+
+    def test_json_that_is_not_a_schema(self):
+        self._write_json("assets/settings.json", {"$schema": "https://example.com/settings.schema.json"})
+        self._write_json("assets/data.json", {"key": "value"})
+        result = self._lint()
+        assert result["failed"] == []
+
+    def test_schema_linked_from_linked_schema(self):
+        samplesheet_schema = json.loads((self.new_pipeline / "assets" / "schema_input.json").read_text())
+        samplesheet_schema["items"]["properties"]["design"] = {"type": "string", "schema": "schema_design.json"}
+        self._write_json("assets/schema_input.json", samplesheet_schema)
+        self._write_json("assets/schema_design.json", JSON_SCHEMA)
+        result = self._lint()
+        assert result["failed"] == []
+        assert "`design` in `assets/schema_input.json` links to `assets/schema_design.json`" in result["passed"]
+
     def test_absolute_path(self):
-        self._input_param()["schema"] = "/assets/schema_input.json"
+        self._params()["input"]["schema"] = "/assets/schema_input.json"
         result = self._lint()
         # Fails once for the absolute path, not again as unlinked
         assert len(result["failed"]) == 1
         assert "absolute path: `/assets/schema_input.json`" in result["failed"][0]
 
     def test_missing_file(self):
-        self.schema["$defs"]["input_output_options"]["properties"]["contrasts"] = {
-            "type": "string",
-            "format": "file-path",
-            "schema": "assets/schema_contrasts.json",
-        }
+        self._params()["contrasts"] = {"type": "string", "schema": "assets/schema_contrasts.json"}
         result = self._lint()
         assert len(result["failed"]) == 1
-        assert "Parameter `contrasts` links to a schema that doesn't exist" in result["failed"][0]
+        assert "`contrasts` in `nextflow_schema.json` links to a schema that doesn't exist" in result["failed"][0]
 
     def test_param_called_schema(self):
-        self.schema["$defs"]["input_output_options"]["properties"]["schema"] = {"type": "string"}
+        self._params()["schema"] = {"type": "string"}
         result = self._lint()
         assert result["failed"] == []
+
+    def test_invalid_pipeline_schema(self):
+        self.schema_path.write_text('{"type": "object",}')
+        lint_obj = nf_core.pipelines.lint.PipelineLint(self.new_pipeline)
+        result = lint_obj.schema_references()
+        # Fails once for the parse error, not again for each schema it would link to
+        assert len(result["failed"]) == 1
+        assert result["failed"][0].startswith("Could not parse `nextflow_schema.json`")
 
     def test_no_pipeline_schema(self):
         self.schema_path.unlink()
