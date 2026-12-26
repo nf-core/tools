@@ -21,7 +21,7 @@
 
 - make pipelines linting, including ro-create also work offline ([#4585](https://github.com/nf-core/tools/pull/4585))
 - respect `skip_features` for `files_unchanged` tests ([#4596](https://github.com/nf-core/tools/pull/4596))
-- add `schema_references` lint test: fail when `assets/schema_input.json` isn't linked from `nextflow_schema.json`, or a `schema` path is absolute or missing ([#PRNUM](https://github.com/nf-core/tools/pull/PRNUM))
+- add `schema_references` lint test: fail when `assets/schema_input.json` isn't linked from `nextflow_schema.json`, or a `schema` path is absolute or missing ([#4696](https://github.com/nf-core/tools/pull/4696))
 - accept axis-decomposed `process_cpus_*`, `process_mem_*` and `process_time_*` labels alongside the legacy combined labels ([#4265](https://github.com/nf-core/tools/pull/4265))
 
 ### Modules
