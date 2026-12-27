@@ -91,8 +91,14 @@ class TestLintSchemaReferences(TestLint):
         assert len(result["failed"]) == 1
         assert "`contrasts` in `nextflow_schema.json` links to a schema that doesn't exist" in result["failed"][0]
 
-    def test_schema_in_nested_tests_dir(self):
-        self._write_json("subworkflows/local/utils/tests/nextflow_schema.json", JSON_SCHEMA)
+    def test_unlinked_schema_in_assets_subdir(self):
+        self._write_json("assets/schemas/input.json", JSON_SCHEMA)
+        result = self._lint()
+        assert len(result["failed"]) == 1
+        assert result["failed"][0].startswith("`assets/schemas/input.json` is not linked")
+
+    def test_unlinked_schema_outside_assets(self):
+        self._write_json("subworkflows/local/utils/schema.json", JSON_SCHEMA)
         result = self._lint()
         assert result["failed"] == []
 

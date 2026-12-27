@@ -6,10 +6,7 @@ from typing import Any
 
 import jsonschema
 
-from nf_core.utils import get_wf_files
-
 PIPELINE_SCHEMA = "nextflow_schema.json"
-EXCLUDED_DIRS = ("modules/", "subworkflows/nf-core/")
 
 # Meta-schema that gives one error per `schema` link; `$dynamicAnchor` makes it apply to nested schemas
 _LINK_FINDER = jsonschema.Draft202012Validator(
@@ -28,7 +25,7 @@ def _find_schema_references(schema: Any) -> Iterator[tuple[str, str]]:
     for error in _LINK_FINDER.iter_errors(schema):
         path = list(error.absolute_path)
         if error.validator == "not" and path[-1:] == ["schema"]:
-            yield str(path[-2]) if len(path) > 1 else "", error.instance
+            yield str(path[-2]) if len(path) > 1 else "", str(error.instance)
 
 
 def _resolve_reference(wf_path: Path, schema_file: str, ref: str) -> str | None:
@@ -58,9 +55,9 @@ def schema_references(self) -> dict[str, list[str]]:
 
     Links are followed from ``nextflow_schema.json`` and from the schemas it links to.
     A JSON schema is a JSON file whose ``$schema`` is a JSON Schema meta-schema (``json-schema.org``).
-    Schemas in ``modules/``, ``subworkflows/nf-core/`` and any ``tests/`` directory are not checked.
+    Only schemas in ``assets/`` and its subdirectories have to be linked.
 
-    * Failure: If a JSON schema in the pipeline is not linked with ``schema``.
+    * Failure: If a JSON schema in ``assets/`` is not linked with ``schema``.
       Link it from the parameter it validates, or delete it if the pipeline doesn't use it.
     * Failure: If a ``schema`` path is absolute. Paths are relative to the pipeline root:
       nf-schema 3.1.0 and later look for an absolute path such as ``/assets/schema_input.json``
@@ -121,16 +118,9 @@ def schema_references(self) -> dict[str, list[str]]:
     if parse_failed:
         return {"passed": passed, "failed": failed, "ignored": ignored}
 
-    for path in sorted(get_wf_files(wf_path)):
-        rel_path = path.relative_to(wf_path)
-        file = rel_path.as_posix()
-        if (
-            path.suffix != ".json"
-            or file in linked
-            or file.startswith(EXCLUDED_DIRS)
-            or "tests" in rel_path.parts[:-1]
-            or not _is_json_schema(path)
-        ):
+    for path in sorted((wf_path / "assets").rglob("*.json")):
+        file = path.relative_to(wf_path).as_posix()
+        if file in linked or not _is_json_schema(path):
             continue
         if file in ignore_files:
             ignored.append(f"`{file}` is not linked from `{PIPELINE_SCHEMA}`")
