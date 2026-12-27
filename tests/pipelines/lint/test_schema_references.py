@@ -82,7 +82,6 @@ class TestLintSchemaReferences(TestLint):
     def test_absolute_path(self):
         self._params()["input"]["schema"] = "/assets/schema_input.json"
         result = self._lint()
-        # Fails once for the absolute path, not again as unlinked
         assert len(result["failed"]) == 1
         assert "absolute path: `/assets/schema_input.json`" in result["failed"][0]
 
@@ -109,11 +108,15 @@ class TestLintSchemaReferences(TestLint):
         result = self._lint()
         assert result["failed"] == []
 
+    def test_schema_key_in_default_is_not_a_link(self):
+        self._params()["options"] = {"type": "object", "default": {"schema": "not/a/link.json"}}
+        result = self._lint()
+        assert result["failed"] == []
+
     def test_invalid_pipeline_schema(self):
         self.schema_path.write_text('{"type": "object",}')
         lint_obj = nf_core.pipelines.lint.PipelineLint(self.new_pipeline)
         result = lint_obj.schema_references()
-        # Fails once for the parse error, not again for each schema it would link to
         assert len(result["failed"]) == 1
         assert result["failed"][0].startswith("Could not parse `nextflow_schema.json`")
 
