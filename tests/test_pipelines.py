@@ -1,4 +1,6 @@
 import shutil
+import tempfile
+from pathlib import Path
 from unittest import TestCase
 
 import pytest
@@ -9,9 +11,22 @@ from .utils import create_tmp_pipeline
 
 
 class TestPipelines(TestCase):
+    _class_tmp_dir: Path
+    template_dir: Path
+    pipeline_name: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Create the pipeline once per class, as this is slow"""
+        super().setUpClass()
+        cls._class_tmp_dir, cls.template_dir, cls.pipeline_name, _ = create_tmp_pipeline()
+        cls.addClassCleanup(shutil.rmtree, cls._class_tmp_dir)
+
     def setUp(self) -> None:
-        """Create a new Pipeline for testing"""
-        self.tmp_dir, self.template_dir, self.pipeline_name, self.pipeline_dir = create_tmp_pipeline()
+        """Give each test its own copy of the pipeline"""
+        self.tmp_dir = Path(tempfile.mkdtemp())
+        shutil.copytree(self._class_tmp_dir, self.tmp_dir, symlinks=True, dirs_exist_ok=True)
+        self.pipeline_dir = self.tmp_dir / self.pipeline_name
         self.pipeline_obj = Pipeline(self.pipeline_dir)
         self.pipeline_obj._load()
 

@@ -9,6 +9,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import requests
 import responses
@@ -187,9 +188,16 @@ def create_tmp_pipeline(no_git: bool = False) -> tuple[Path, Path, str, Path]:
     with open(str(Path(pipeline_dir, ".nf-core.yml")), "w") as fh:
         yaml.dump(nf_core_yml.model_dump(), fh, Dumper=custom_yaml_dumper())
 
-    nf_core.pipelines.create.create.PipelineCreate(
-        pipeline_name, "it is mine", "me", no_git=no_git, outdir=pipeline_dir, force=True
-    ).init_pipeline()
+    # Creating the RO-Crate looks up GitHub topics, ORCIDs and the pipeline's docs page
+    with (
+        mock.patch("nf_core.pipelines.rocrate.gh_api.safe_get") as mock_safe_get,
+        mock.patch("nf_core.pipelines.rocrate.get_orcid", return_value=None),
+        mock.patch("nf_core.pipelines.rocrate.requests.head", side_effect=requests.ConnectionError),
+    ):
+        mock_safe_get.return_value.json.return_value = {"names": []}
+        nf_core.pipelines.create.create.PipelineCreate(
+            pipeline_name, "it is mine", "me", no_git=no_git, outdir=pipeline_dir, force=True
+        ).init_pipeline()
 
     # return values to instance variables for later use in test methods
     return tmp_dir, template_dir, pipeline_name, pipeline_dir
