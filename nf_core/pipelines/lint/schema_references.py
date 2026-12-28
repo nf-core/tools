@@ -68,19 +68,16 @@ def schema_references(self) -> dict[str, list[str]]:
         return {"passed": passed, "failed": failed, "ignored": ignored}
 
     config = self.lint_config.get("schema_references", []) if self.lint_config is not None else []
-    ignore_files = {posixpath.normpath(f) for f in config} if isinstance(config, list) else set()
+    ignore_files = config if isinstance(config, list) else []
 
-    linked = {PIPELINE_SCHEMA}
-    parse_failed = False
-    to_check = [PIPELINE_SCHEMA]
-    while to_check:
-        schema_file = to_check.pop()
+    linked = [PIPELINE_SCHEMA]
+    for schema_file in linked:  # grows during the loop, to follow links in linked schemas
         try:
             schema = json.loads((wf_path / schema_file).read_text())
         except (OSError, ValueError) as e:
             failed.append(f"Could not parse `{schema_file}`: {e}")
-            parse_failed = True
-            continue
+            # Links are incomplete, so unlinked schemas can't be determined
+            return {"passed": passed, "failed": failed, "ignored": ignored}
 
         for name, ref in _find_schema_references(schema):
             target = _resolve_reference(wf_path, schema_file, ref.lstrip("/"))
@@ -95,12 +92,7 @@ def schema_references(self) -> dict[str, list[str]]:
                 passed.append(f"`{name}` in `{schema_file}` links to `{target}`")
             # Also for absolute links, so they aren't reported again as unlinked
             if target is not None and target not in linked:
-                linked.add(target)
-                to_check.append(target)
-
-    # Links are incomplete, so unlinked schemas can't be determined
-    if parse_failed:
-        return {"passed": passed, "failed": failed, "ignored": ignored}
+                linked.append(target)
 
     for path in sorted((wf_path / "assets").rglob("*.json")):
         file = path.relative_to(wf_path).as_posix()
