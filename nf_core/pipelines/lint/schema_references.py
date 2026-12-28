@@ -4,28 +4,21 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import jsonschema
-
 PIPELINE_SCHEMA = "nextflow_schema.json"
 
-# Meta-schema that gives one error per `schema` link; `$dynamicAnchor` makes it apply to nested schemas
-_LINK_FINDER = jsonschema.Draft202012Validator(
-    {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://nf-co.re/schema_links",
-        "$dynamicAnchor": "meta",
-        "$ref": "https://json-schema.org/draft/2020-12/schema",
-        "properties": {"schema": {"not": {"type": "string"}}},
-    }
-)
 
-
-def _find_schema_references(schema: Any) -> Iterator[tuple[str, str]]:
+def _find_schema_references(node: Any, name: str = "") -> Iterator[tuple[str, str]]:
     """Yield ``(parameter name, path)`` for each ``schema`` keyword in a JSON schema."""
-    for error in _LINK_FINDER.iter_errors(schema):
-        path = list(error.absolute_path)
-        if error.validator == "not" and path[-1:] == ["schema"]:
-            yield str(path[-2]) if len(path) > 1 else "", str(error.instance)
+    if isinstance(node, dict):
+        if isinstance(node.get("schema"), str):
+            yield name, node["schema"]
+        for key, value in node.items():
+            # Default values aren't schemas, but a parameter can be called `default`
+            if key != "default" or name == "properties":
+                yield from _find_schema_references(value, key)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _find_schema_references(value, name)
 
 
 def _resolve_reference(wf_path: Path, schema_file: str, ref: str) -> str | None:
@@ -37,15 +30,6 @@ def _resolve_reference(wf_path: Path, schema_file: str, ref: str) -> str | None:
     return None
 
 
-def _is_json_schema(path: Path) -> bool:
-    """Check for a JSON Schema meta-schema, as other JSON files can also have a ``$schema`` key."""
-    try:
-        data = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and "json-schema.org" in str(data.get("$schema", ""))
-
-
 def schema_references(self) -> dict[str, list[str]]:
     """Check that the pipeline's JSON schemas are linked from ``nextflow_schema.json``, with valid paths.
 
@@ -54,7 +38,7 @@ def schema_references(self) -> dict[str, list[str]]:
     Other tools that read the pipeline schema, such as Seqera Platform, find these schemas the same way.
 
     Links are followed from ``nextflow_schema.json`` and from the schemas it links to.
-    A JSON schema is a JSON file whose ``$schema`` is a JSON Schema meta-schema (``json-schema.org``).
+    A JSON file counts as a JSON schema if it mentions ``json-schema.org``, as in the ``$schema`` of a JSON schema.
     Only schemas in ``assets/`` and its subdirectories have to be linked.
 
     * Failure: If a JSON schema in ``assets/`` is not linked with ``schema``.
@@ -120,7 +104,8 @@ def schema_references(self) -> dict[str, list[str]]:
 
     for path in sorted((wf_path / "assets").rglob("*.json")):
         file = path.relative_to(wf_path).as_posix()
-        if file in linked or not _is_json_schema(path):
+        # Other JSON files can also have a `$schema` key, so look for the JSON Schema meta-schema
+        if file in linked or "json-schema.org" not in path.read_text(errors="ignore"):
             continue
         if file in ignore_files:
             ignored.append(f"`{file}` is not linked from `{PIPELINE_SCHEMA}`")
