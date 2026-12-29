@@ -193,9 +193,11 @@ class PipelineLint(nf_core.utils.Pipeline):
         self.template_config = getattr(tools_config, "template", None)
         is_correct = True
         # Check if we have any keys that don't match lint test names
+        # Include release-only tests so disabling them in .nf-core.yml is valid outside --release mode
+        known_lint_tests = self._get_all_lint_tests(release_mode=True)
         if self.lint_config is not None:
             for k, v in self.lint_config:
-                if v is not None and k != "nfcore_components" and k not in self.lint_tests:
+                if v is not None and k != "nfcore_components" and k not in known_lint_tests:
                     # nfcore_components is an exception to allow custom pipelines without nf-core components
                     log.warning(f"Found unrecognised test name '{k}' in pipeline lint config")
                     is_correct = False
