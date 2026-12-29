@@ -230,7 +230,7 @@ class ModuleContainers:
             local_modules_dir = self.directory / "modules" / "local"
             local_modules = [
                 NFCoreComponent(
-                    name,
+                    Path(name).as_posix(),
                     None,
                     local_modules_dir / name,
                     self.repo_type,
@@ -260,21 +260,19 @@ class ModuleContainers:
 
     def _filter_pipeline_modules(self, module: str) -> list[NFCoreComponent]:
         """Select exact names or tool families, allowing local/ and nf-core/ qualifiers."""
-        qualified = module.startswith(("local/", "nf-core/"))
-        candidates = [
-            (comp.component_dir.relative_to(self.directory / "modules").as_posix(), comp)
-            for comp in self.available_modules
-        ]
-        named = [(name if qualified else name.split("/", 1)[1], comp) for name, comp in candidates]
-        matched = [(name, comp) for name, comp in named if name == module]
-        if not matched:
-            matched = [(name, comp) for name, comp in named if name.startswith(f"{module}/")]
+        candidates = self.available_modules
+        name = module
+        if module.startswith(("local/", "nf-core/")):
+            namespace, name = module.split("/", 1)
+            root = self.directory / "modules" / namespace
+            candidates = [comp for comp in candidates if comp.component_dir.is_relative_to(root)]
+
+        matched = filter_modules_by_name(candidates, name)
         if not matched:
             raise ValueError(f"Module '{module}' not found in modules/local or modules/nf-core")
-        names = [name for name, _ in matched]
-        if len(names) != len(set(names)):
+        if len({comp.component_name for comp in matched}) != len(matched):
             raise ValueError(f"Ambiguous module '{module}': specify local/{module} or nf-core/{module}")
-        return [comp for _, comp in matched]
+        return matched
 
     def _init_nfcore_component(self, module: str) -> NFCoreComponent:
         """Initialize NFCoreComponent for the module."""

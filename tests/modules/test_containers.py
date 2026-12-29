@@ -43,7 +43,7 @@ class TestModuleContainersInstalled:
         assert manager.meta_yml == installed / "meta.yml"
         assert manager.nfcore_component.repo_type == "pipeline"
 
-    @pytest.mark.parametrize("module", ["custom", "local/custom"])
+    @pytest.mark.parametrize("module", ["custom", "local/custom", "custom/", "local/custom/"])
     def test_local_module_paths_are_preserved(self, pipeline, module):
         local = self.make_module(pipeline, "local", "custom")
         self.make_module(pipeline, "nf-core", "fastqc")
@@ -52,7 +52,7 @@ class TestModuleContainersInstalled:
         assert manager.environment_yml == local / "environment.yml"
         assert manager.meta_yml == local / "meta.yml"
 
-    @pytest.mark.parametrize("module", ["samtools/view", "nf-core/samtools/view"])
+    @pytest.mark.parametrize("module", ["samtools/view", "nf-core/samtools/view", "nf-core/samtools/view/"])
     def test_exact_name_does_not_select_other_submodules(self, pipeline, module):
         selected = self.make_module(pipeline, "nf-core", "samtools/view")
         self.make_module(pipeline, "nf-core", "samtools/viewextra")
@@ -60,7 +60,7 @@ class TestModuleContainersInstalled:
         assert not manager.all_modules
         assert manager.module_directory == selected
 
-    @pytest.mark.parametrize("module", ["missing", "sam", "nf-core/missing", "local/fastqc", "../fastqc"])
+    @pytest.mark.parametrize("module", ["missing", "sam", "nf-core/missing", "local/fastqc", "../fastqc", "nf-core/"])
     def test_unknown_name_is_rejected(self, pipeline, module):
         self.make_module(pipeline, "nf-core", "samtools/view")
         with pytest.raises(ValueError, match="not found"):
@@ -78,13 +78,18 @@ class TestModuleContainersInstalled:
         assert ModuleContainers("local/fastqc", directory=pipeline).module_directory == local
         assert ModuleContainers("nf-core/fastqc", directory=pipeline).module_directory == installed
 
-    def test_tool_family_selects_only_its_submodules(self, pipeline):
+    @pytest.mark.parametrize(
+        ("namespace", "module"), [("nf-core", "samtools"), ("local", "samtools/"), ("local", "local/samtools/")]
+    )
+    def test_tool_family_selects_only_its_submodules(self, pipeline, namespace, module):
         expected = {
-            self.make_module(pipeline, "nf-core", "samtools/view"),
-            self.make_module(pipeline, "nf-core", "samtools/sort"),
+            self.make_module(pipeline, namespace, "samtools/view"),
+            self.make_module(pipeline, namespace, "samtools/sort"),
         }
-        self.make_module(pipeline, "nf-core", "samtoolsother")
-        manager = ModuleContainers("samtools", directory=pipeline)
+        self.make_module(pipeline, namespace, "samtoolsother")
+        if module.startswith("local/"):
+            self.make_module(pipeline, "nf-core", "samtools/stats")
+        manager = ModuleContainers(module, directory=pipeline)
         assert manager.all_modules
         assert {c.component_dir for c in manager.available_modules} == expected
 
