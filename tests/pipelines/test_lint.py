@@ -51,6 +51,23 @@ class TestPipelinesLint(TestLint):
         assert self.lint_obj.lint_config is not None
         assert self.lint_obj.lint_config.model_dump(exclude_none=True) == {}
 
+    def test_load_lint_config_release_only_lint_tests_recognised(self):
+        """Release-only lint keys in .nf-core.yml are valid outside --release mode (issue #3940)."""
+        new_pipeline = self._make_pipeline_copy()
+        lint_obj = nf_core.pipelines.lint.PipelineLint(new_pipeline, release_mode=False)
+
+        config_dict = {
+            "repository_type": "pipeline",
+            "lint": {
+                "included_configs": False,
+                "version_consistency": False,
+            },
+        }
+        with open(Path(new_pipeline, ".nf-core.yml"), "w") as fh:
+            yaml.dump(config_dict, fh)
+
+        assert lint_obj._load_lint_config() is True
+
     def test_load_lint_config_ignore_all_tests(self):
         """Try to load a linting config file that ignores all tests"""
 
