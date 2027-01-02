@@ -1,9 +1,13 @@
 """Test the nf-core pipelines rocrate command"""
 
 import json
+import os
 import re
 import shutil
 import tempfile
+import time
+import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -155,6 +159,36 @@ class TestROCrate(TestPipelines):
                 # check that it is set as author of the main entity
                 if crate.mainEntity is not None:
                     self.assertEqual(crate.mainEntity["author"][0].id, entity_json["@id"])
+
+    @unittest.skipUnless(hasattr(time, "tzset"), "needs time.tzset")
+    def test_rocrate_date_modified_is_utc(self):
+        """dateModified ends in Z, so it is written in UTC whatever the local time zone is"""
+        self.addCleanup(time.tzset)
+        with mock.patch.dict(os.environ, {"TZ": "Etc/GMT-5"}):  # UTC+5
+            time.tzset()
+            before = datetime.now(UTC).replace(microsecond=0)
+            self._create_rocrate_with_mocked_requests()
+            after = datetime.now(UTC)
+
+        main_entity = self._graph_entity(self._read_crate_graph(), "main.nf")
+        date_modified = datetime.strptime(main_entity["dateModified"], "%Y-%m-%dT%H:%M:%SZ")
+        self.assertTrue(before <= date_modified.replace(tzinfo=UTC) <= after)
+
+    def test_rocrate_release_date_created_is_utc(self):
+        """The dateCreated of a release is the commit time of its tag in UTC"""
+        bump_pipeline_version(self.pipeline_obj, "1.1.0")
+        repo = Repo(self.pipeline_dir)
+        repo.git.add(A=True)
+        # 2026-12-18T22:25:46 at UTC+2
+        commit_date = "1797625546 +0200"
+        repo.index.commit("Bump version to 1.1.0", author_date=commit_date, commit_date=commit_date)
+        repo.create_tag("1.1.0")
+        self.rocrate_obj = nf_core.pipelines.rocrate.ROCrate(self.pipeline_dir, version="1.1.0")
+
+        self._create_rocrate_with_mocked_requests()
+
+        main_entity = self._graph_entity(self._read_crate_graph(), "main.nf")
+        self.assertIn("2026-12-18T20:25:46Z", main_entity["dateCreated"])
 
     def test_rocrate_creation_wrong_pipeline_dir(self):
         """Run the nf-core rocrate command with a wrong pipeline directory"""
