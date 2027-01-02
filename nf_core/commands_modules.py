@@ -121,7 +121,7 @@ def modules_update(
         sys.exit(1)
 
 
-def modules_patch(ctx, tool, directory, remove):
+def modules_patch(ctx, tool, directory, remove, force=False, patch_all=False):
     """
     Create a patch file for minor changes in a module
 
@@ -138,9 +138,11 @@ def modules_patch(ctx, tool, directory, remove):
             ctx.obj["modules_repo_no_pull"],
         )
         if remove:
-            module_patch.remove(tool)
+            if patch_all:
+                raise UserWarning("The '--all' flag can't be used with '--remove'.")
+            module_patch.remove(tool, force=force)
         else:
-            module_patch.patch(tool)
+            module_patch.patch(tool, force=force, patch_all=patch_all)
     except (UserWarning, LookupError) as e:
         log.error(e)
         sys.exit(1)

@@ -42,7 +42,17 @@ class ComponentPatch(ComponentCommand):
                 f"{self.component_type[:-1].title()} '{Path(self.component_type, component_dir, component)}' does not exist in the pipeline"
             )
 
-    def patch(self, component=None):
+    def patch(self, component=None, force=False, patch_all=False):
+        """Create a patch file for a locally changed component.
+
+        Args:
+            component (str, optional): The component to patch. Prompted for if not given.
+            force (bool): Regenerate an existing patch file without asking.
+            patch_all (bool): Patch every installed component with local changes.
+        """
+        if patch_all and component is not None:
+            raise UserWarning(f"Either a {self.component_type[:-1]} or the '--all' flag can be specified, not both.")
+
         # Check modules directory structure
         self.check_modules_structure()
 
@@ -50,6 +60,10 @@ class ComponentPatch(ComponentCommand):
         self.modules_json.check_up_to_date()
         self._parameter_checks(component)
         components = self.modules_json.get_all_components(self.component_type).get(self.modules_repo.remote_url)
+
+        if patch_all:
+            self._patch_all(components, force)
+            return
 
         if component is None:
             self.require_prompts(
@@ -65,6 +79,42 @@ class ComponentPatch(ComponentCommand):
                 choices=sorted(choices),
                 style=nf_core.utils.nfcore_question_style,
             ).unsafe_ask()
+
+        if self._patch_component(component, components, force) and self.component_type == "modules":
+            # Regenerate container configuration files for the pipeline
+            try_generate_container_configs(self.directory)
+
+    def _patch_all(self, components, force):
+        """Patch every installed component that has local changes.
+
+        Components without local changes are skipped. A component that can't be
+        patched is reported and the others are still patched.
+        """
+        patched = []
+        failed = []
+        for component in sorted({name for _, name in components}):
+            try:
+                if self._patch_component(component, components, force, skip_unchanged=True):
+                    patched.append(component)
+            except UserWarning as e:
+                log.warning(e)
+                failed.append(component)
+
+        if patched:
+            log.info(f"Patched {len(patched)} {self.component_type}: {', '.join(patched)}")
+            if self.component_type == "modules":
+                try_generate_container_configs(self.directory)
+        elif not failed:
+            log.info(f"No {self.component_type} with local changes found. No patches to compute")
+
+        if failed:
+            raise UserWarning(f"Could not patch {len(failed)} {self.component_type}: {', '.join(failed)}")
+
+    def _patch_component(self, component, components, force=False, skip_unchanged=False):
+        """Create or regenerate the patch file of one component.
+
+        Returns True if a patch file was written, False if there was nothing to write.
+        """
         component_dir = [comp_dir for comp_dir, m in components if m == component][0]
         component_fullname = str(Path(self.component_type, self.modules_repo.repo_path, component))
 
@@ -98,17 +148,17 @@ class ComponentPatch(ComponentCommand):
         patch_path = Path(self.directory, patch_relpath)
 
         if patch_path.exists():
-            self.require_prompts(
-                f"Patch already exists for '{component_fullname}'.\nPlease remove the existing patch file first"
-            )
-            remove = questionary.confirm(
-                f"Patch exists for {self.component_type[:-1]} '{component_fullname}'. Do you want to regenerate it?",
-                style=nf_core.utils.nfcore_question_style,
-            ).unsafe_ask()
-            if remove:
-                patch_path.unlink()
-            else:
-                return
+            if not force:
+                self.require_prompts(
+                    f"Patch already exists for '{component_fullname}'.\nPlease remove the existing patch file first or use '--force'"
+                )
+                remove = questionary.confirm(
+                    f"Patch exists for {self.component_type[:-1]} '{component_fullname}'. Do you want to regenerate it?",
+                    style=nf_core.utils.nfcore_question_style,
+                ).unsafe_ask()
+                if not remove:
+                    return False
+            patch_path.unlink()
 
         # Create a temporary directory for storing the unchanged version of the module
         install_dir = tempfile.mkdtemp()
@@ -134,6 +184,9 @@ class ComponentPatch(ComponentCommand):
             )
             log.debug(f"Patch file wrote to a temporary directory {patch_temp_path}")
         except UserWarning:
+            if skip_unchanged:
+                log.debug(f"{self.component_type[:-1]} '{component_fullname}' is unchanged, skipping")
+                return False
             raise UserWarning(
                 f"{self.component_type[:-1]} '{component_fullname}' is unchanged. No patch to compute"
             ) from None
@@ -157,12 +210,9 @@ class ComponentPatch(ComponentCommand):
         # Finally move the created patch file to its final location
         shutil.move(patch_temp_path, patch_path)
         log.info(f"Patch file of '{component_fullname}' written to '{patch_path}'")
+        return True
 
-        # Regenerate container configuration files for the pipeline when modules are removed
-        if self.component_type == "modules":
-            try_generate_container_configs(self.directory)
-
-    def remove(self, component):
+    def remove(self, component, force=False):
         # Check modules directory structure
         self.check_modules_structure()
 
@@ -218,7 +268,7 @@ class ComponentPatch(ComponentCommand):
         patch_path = Path(self.directory, patch_relpath)
         component_path = Path(self.directory, component_relpath)
 
-        if patch_path.exists():
+        if patch_path.exists() and not force:
             self.require_prompts(
                 f"Patch exists for '{component_fullname}'.\nPlease remove the existing patch file first"
             )

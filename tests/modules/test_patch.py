@@ -371,3 +371,80 @@ class TestModulesCreate(TestModules):
         # Check that the 'modules.json' entry has been removed
         modules_json_obj = nf_core.modules.modules_json.ModulesJson(self.pipeline_dir)
         assert modules_json_obj.get_patch_fn("modules", BISMARK_ALIGN, REPO_URL, REPO_NAME) is None
+
+    def test_create_patch_exists_without_force(self):
+        """Test that an existing patch is not regenerated without asking"""
+        setup_patch(self.pipeline_dir, True)
+        patch_obj = nf_core.modules.patch.ModulePatch(self.pipeline_dir, GITLAB_URL, PATCH_BRANCH)
+        patch_obj.patch(BISMARK_ALIGN)
+
+        patch_obj.no_prompts = True
+        with pytest.raises(UserWarning, match="--force"):
+            patch_obj.patch(BISMARK_ALIGN)
+
+    def test_create_patch_force(self):
+        """Test regenerating an existing patch with force, without a prompt"""
+        setup_patch(self.pipeline_dir, True)
+        patch_obj = nf_core.modules.patch.ModulePatch(self.pipeline_dir, GITLAB_URL, PATCH_BRANCH)
+        patch_obj.patch(BISMARK_ALIGN)
+
+        # Change the module again
+        module_path = Path(self.pipeline_dir, "modules", REPO_NAME, BISMARK_ALIGN)
+        main_nf = module_path / "main.nf"
+        main_nf.write_text("// a second local change\n" + main_nf.read_text())
+
+        patch_obj.no_prompts = True
+        with mock.patch.object(nf_core.components.patch.questionary, "confirm") as mock_questionary:
+            patch_obj.patch(BISMARK_ALIGN, force=True)
+        mock_questionary.assert_not_called()
+
+        patch_fn = f"{'-'.join(BISMARK_ALIGN.split('/'))}.diff"
+        with open(module_path / patch_fn) as fh:
+            patch_lines = fh.readlines()
+        assert "+    tuple val(meta), path(reads), path(index)\n" in patch_lines
+        assert "+// a second local change\n" in patch_lines
+
+    def test_create_patch_all_with_component(self):
+        """Test that a module name and '--all' can't be given together"""
+        setup_patch(self.pipeline_dir, True)
+        patch_obj = nf_core.modules.patch.ModulePatch(self.pipeline_dir, GITLAB_URL, PATCH_BRANCH)
+        with pytest.raises(UserWarning, match="--all"):
+            patch_obj.patch(BISMARK_ALIGN, patch_all=True)
+
+    def test_create_patch_all(self):
+        """Test patching all modules that have local changes"""
+        setup_patch(self.pipeline_dir, True)
+        patch_obj = nf_core.modules.patch.ModulePatch(self.pipeline_dir, GITLAB_URL, PATCH_BRANCH)
+        patch_obj.patch(patch_all=True)
+
+        module_path = Path(self.pipeline_dir, "modules", REPO_NAME, BISMARK_ALIGN)
+        patch_fn = f"{'-'.join(BISMARK_ALIGN.split('/'))}.diff"
+        assert (module_path / patch_fn).exists()
+        modules_json_obj = nf_core.modules.modules_json.ModulesJson(self.pipeline_dir)
+        assert modules_json_obj.get_patch_fn("modules", BISMARK_ALIGN, REPO_URL, REPO_NAME) == Path(
+            "modules", REPO_NAME, BISMARK_ALIGN, patch_fn
+        )
+
+    def test_create_patch_all_no_change(self):
+        """Test that patching all modules skips unchanged modules without an error"""
+        setup_patch(self.pipeline_dir, False)
+        patch_obj = nf_core.modules.patch.ModulePatch(self.pipeline_dir, GITLAB_URL, PATCH_BRANCH)
+        patch_obj.patch(patch_all=True)
+
+        module_path = Path(self.pipeline_dir, "modules", REPO_NAME, BISMARK_ALIGN)
+        assert not (module_path / "bismark-align.diff").exists()
+
+    def test_remove_patch_force(self):
+        """Test removing a patch with force, without a prompt"""
+        setup_patch(self.pipeline_dir, True)
+        patch_obj = nf_core.modules.patch.ModulePatch(self.pipeline_dir, GITLAB_URL, PATCH_BRANCH)
+        patch_obj.patch(BISMARK_ALIGN)
+
+        module_path = Path(self.pipeline_dir, "modules", REPO_NAME, BISMARK_ALIGN)
+        assert (module_path / "bismark-align.diff").exists()
+
+        patch_obj.no_prompts = True
+        patch_obj.remove(BISMARK_ALIGN, force=True)
+        assert not (module_path / "bismark-align.diff").exists()
+        modules_json_obj = nf_core.modules.modules_json.ModulesJson(self.pipeline_dir)
+        assert modules_json_obj.get_patch_fn("modules", BISMARK_ALIGN, REPO_URL, REPO_NAME) is None
