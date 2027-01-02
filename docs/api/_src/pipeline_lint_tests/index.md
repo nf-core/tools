@@ -27,6 +27,7 @@
     - [schema_description](./schema_description/)
     - [schema_lint](./schema_lint/)
     - [schema_params](./schema_params/)
+    - [schema_references](./schema_references/)
     - [system_exit](./system_exit/)
     - [template_strings](./template_strings/)
     - [version_consistency](./version_consistency/)
